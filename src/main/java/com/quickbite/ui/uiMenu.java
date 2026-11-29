@@ -5,520 +5,317 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 import com.quickbite.model.MenuItem;
-import com.quickbite.model.Order;
-import com.quickbite.model.OrderItem;
 import com.quickbite.service.MenuCatalog;
 
-class uiMenu extends JFrame {
+/** Mobile food menu screen with search, category chips, food images, and floating cart bar. */
+class uiMenu extends JPanel {
 
-    // ORDER DATA
-    private final String orderType;
+    private final MobileApp app;
     private final MenuCatalog catalog = createCatalog();
-    private final Order order;
-    private final Map<MenuItem, OrderItem> orderItems = new LinkedHashMap<>();
-    private final Map<MenuItem, JLabel> quantityLabels = new LinkedHashMap<>();
-
-    // UI COMPONENTS
-    private JPanel categoryPanel;
-    private JPanel menuGrid;
-    private JPanel orderList;
-    private JLabel itemCount;
-    private JLabel estTimeLabel;
-    private JLabel totalLabel;
+    private final Map<Integer, String> imageMap = createImageMap();
+    private final Map<Integer, String> descMap = createDescMap();
 
     private String selectedCategory = "All";
+    private String searchQuery = "";
 
-    // CONSTRUCTOR
-    uiMenu(String orderType) {
-        super("QuickBite Menu");
+    private final JButton orderTypeBadge = Design.createPillButton("Dine In ▾");
+    private final JTextField searchField = Design.createTextField("Search dishes, drinks...");
+    private final JPanel categoryBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+    private final JPanel menuList = new JPanel();
+    private final JPanel floatingCartBar = new JPanel(new BorderLayout(10, 0));
+    private final JLabel cartSummaryLabel = Design.createLeftLabel("0 items • PHP 0.00", Font.BOLD, 14, Color.WHITE);
 
-        this.orderType = orderType;
-        this.order = new Order(1, orderType);
+    uiMenu(MobileApp app) {
+        this.app = app;
+        setLayout(new BorderLayout(0, 10));
+        setBackground(Design.BACKGROUND);
+        setBorder(new EmptyBorder(14, 16, 10, 16));
 
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1100, 750);
-        setMinimumSize(new Dimension(850, 600));
-        setLocationRelativeTo(null);
+        add(buildTopSection(), BorderLayout.NORTH);
+        add(buildMenuScroll(), BorderLayout.CENTER);
+        add(buildFloatingCartBar(), BorderLayout.SOUTH);
 
-        // DESIGN: Main application layout using shared Design palette
-        JPanel page = new JPanel(new BorderLayout(20, 20));
-        page.setBackground(Design.BACKGROUND);
-        page.setBorder(new EmptyBorder(20, 25, 20, 25));
-
-        page.add(buildHeader(), BorderLayout.NORTH);
-        page.add(buildMainContent(), BorderLayout.CENTER);
-
-        setContentPane(page);
-        refreshCategories();
-        refreshMenu();
-        refreshOrder();
+        renderMenuItems();
     }
 
-    // HEADER
-    private JPanel buildHeader() {
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
+    private JPanel buildTopSection() {
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
 
-        JPanel titlePanel = new JPanel();
-        titlePanel.setLayout(new BoxLayout(titlePanel, BoxLayout.Y_AXIS));
-        titlePanel.setOpaque(false);
+        // Header row
+        JPanel headerRow = new JPanel(new BorderLayout(8, 0));
+        headerRow.setOpaque(false);
+        headerRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
 
-        JLabel logo = createLabel("QUICKBITE", 18, Design.ORANGE);
-        JLabel title = createLabel("Choose Your Food", 27, Design.NAVY);
-        JLabel subtitle = createSmallLabel(orderType + " order");
-
-        titlePanel.add(logo);
-        titlePanel.add(Box.createVerticalStrut(8));
-        titlePanel.add(title);
-        titlePanel.add(Box.createVerticalStrut(3));
-        titlePanel.add(subtitle);
-
-        JButton back = createSolidButton("Back", Color.WHITE, Design.NAVY, true);
-        back.addActionListener(e -> {
-            new Login().showUi();
-            dispose();
+        JLabel title = Design.createLeftLabel("Our Menu", Font.BOLD, 24, Design.NAVY);
+        orderTypeBadge.addActionListener(e -> {
+            String next = "Dine In".equals(app.getOrderType()) ? "Take Out" : "Dine In";
+            app.setOrderType(next);
+            orderTypeBadge.setText(next + " ▾");
         });
 
-        header.add(titlePanel, BorderLayout.CENTER);
-        header.add(back, BorderLayout.EAST);
+        headerRow.add(title, BorderLayout.WEST);
+        headerRow.add(orderTypeBadge, BorderLayout.EAST);
 
-        return header;
-    }
+        // Search input
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) { onSearchChanged(); }
+            @Override
+            public void removeUpdate(DocumentEvent e) { onSearchChanged(); }
+            @Override
+            public void changedUpdate(DocumentEvent e) { onSearchChanged(); }
+        });
 
-    // MAIN CONTENT
-    private JPanel buildMainContent() {
-        JPanel content = new JPanel(new BorderLayout(20, 0));
-        content.setOpaque(false);
-
-        // LEFT: MENU
-        JPanel menuPanel = new JPanel(new BorderLayout(0, 15));
-        menuPanel.setOpaque(false);
-
-        categoryPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        categoryPanel.setOpaque(false);
-
-        menuPanel.add(categoryPanel, BorderLayout.NORTH);
-        menuPanel.add(buildMenuArea(), BorderLayout.CENTER);
-
-        // RIGHT: ORDER SUMMARY
-        JPanel orderPanel = buildOrderPanel();
-
-        content.add(menuPanel, BorderLayout.CENTER);
-        content.add(orderPanel, BorderLayout.EAST);
-
-        return content;
-    }
-
-    // CATEGORY BUTTONS
-    private void refreshCategories() {
-        categoryPanel.removeAll();
-
-        String[] names = {
-            "All", "Burgers", "Fries", "Drinks", "Main Dishes", "Pasta", "Desserts"
-        };
-
-        for (String name : names) {
-            boolean selected = selectedCategory.equals(name);
-            JButton button = createSolidButton(
-                    name,
-                    selected ? Design.ORANGE : Color.WHITE,
-                    selected ? Color.WHITE : Design.NAVY,
-                    !selected
-            );
-
-            button.addActionListener(e -> {
-                selectedCategory = name;
-                refreshCategories();
-                refreshMenu();
+        // Category chips
+        categoryBar.setOpaque(false);
+        String[] categories = { "All", "Meals", "Snacks", "Drinks", "Desserts" };
+        for (String cat : categories) {
+            JButton chip = Design.createChipButton(cat, cat.equals(selectedCategory));
+            chip.addActionListener(e -> {
+                selectedCategory = cat;
+                for (Component c : categoryBar.getComponents()) {
+                    if (c instanceof JButton b) {
+                        Design.setChipActive(b, b.getText().equals(selectedCategory));
+                    }
+                }
+                renderMenuItems();
             });
-
-            categoryPanel.add(button);
+            categoryBar.add(chip);
         }
 
-        categoryPanel.revalidate();
-        categoryPanel.repaint();
+        JScrollPane chipScroll = new JScrollPane(categoryBar,
+                ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        chipScroll.setBorder(BorderFactory.createEmptyBorder());
+        chipScroll.setOpaque(false);
+        chipScroll.getViewport().setOpaque(false);
+        chipScroll.setPreferredSize(new Dimension(0, 38));
+        chipScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
+
+        top.add(headerRow);
+        top.add(Box.createVerticalStrut(10));
+        top.add(searchField);
+        top.add(Box.createVerticalStrut(10));
+        top.add(chipScroll);
+        return top;
     }
 
-    // MENU AREA
-    private JScrollPane buildMenuArea() {
-        menuGrid = new JPanel(new GridLayout(0, 2, 12, 12));
-        menuGrid.setBackground(Design.BACKGROUND);
-        menuGrid.setBorder(new EmptyBorder(2, 2, 10, 2));
+    private JScrollPane buildMenuScroll() {
+        menuList.setLayout(new BoxLayout(menuList, BoxLayout.Y_AXIS));
+        menuList.setOpaque(false);
 
-        JScrollPane scroll = new JScrollPane(menuGrid);
+        JScrollPane scroll = new JScrollPane(menuList);
         scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Design.BACKGROUND);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
-        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-
+        scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         return scroll;
     }
 
-    // REFRESH MENU
-    private void refreshMenu() {
-        menuGrid.removeAll();
-        quantityLabels.clear();
-
-        for (MenuItem item : catalog.getItems()) {
-            if (!selectedCategory.equals("All")
-                    && !item.getCategory().equalsIgnoreCase(selectedCategory)) {
-                continue;
+    private JPanel buildFloatingCartBar() {
+        JPanel wrapper = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Design.smooth(g);
+                g2.setColor(Design.NAVY);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
+                g2.dispose();
             }
-            menuGrid.add(buildMenuCard(item));
-        }
+        };
+        wrapper.setOpaque(false);
+        wrapper.setBorder(new EmptyBorder(10, 16, 10, 12));
 
-        menuGrid.revalidate();
-        menuGrid.repaint();
+        JButton viewCart = Design.createPrimaryButton("View Cart →", Design.ORANGE, Design.ORANGE_HOVER);
+        viewCart.setPreferredSize(new Dimension(122, 36));
+        viewCart.setFont(Design.font(Font.BOLD, 13));
+        viewCart.addActionListener(e -> app.navigateTo(MobileApp.SCREEN_CART));
+
+        wrapper.add(cartSummaryLabel, BorderLayout.WEST);
+        wrapper.add(viewCart, BorderLayout.EAST);
+
+        floatingCartBar.setOpaque(false);
+        floatingCartBar.add(wrapper, BorderLayout.CENTER);
+        floatingCartBar.setVisible(false);
+        return floatingCartBar;
     }
 
-    // MENU CARD
-    private JPanel buildMenuCard(MenuItem item) {
-        JPanel card = new JPanel(new BorderLayout(0, 12));
-        card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Design.LINE),
-                new EmptyBorder(15, 15, 15, 15)
-        ));
+    private void onSearchChanged() {
+        searchQuery = searchField.getText().trim().toLowerCase();
+        renderMenuItems();
+    }
 
-        // ITEM INFORMATION
+    private void renderMenuItems() {
+        menuList.removeAll();
+        int shown = 0;
+
+        for (MenuItem item : catalog.getItems()) {
+            boolean matchesCat = "All".equals(selectedCategory)
+                    || item.getCategory().equalsIgnoreCase(selectedCategory);
+            boolean matchesQuery = searchQuery.isEmpty()
+                    || item.getName().toLowerCase().contains(searchQuery)
+                    || item.getCategory().toLowerCase().contains(searchQuery);
+            if (!matchesCat || !matchesQuery) {
+                continue;
+            }
+            menuList.add(buildMenuItemCard(item));
+            menuList.add(Box.createVerticalStrut(10));
+            shown++;
+        }
+
+        if (shown == 0) {
+            JLabel empty = Design.createLabel("No dishes match \"" + searchQuery + "\"",
+                    Font.PLAIN, 14, Design.MUTED);
+            empty.setBorder(new EmptyBorder(40, 0, 40, 0));
+            menuList.add(empty);
+        }
+
+        menuList.revalidate();
+        menuList.repaint();
+    }
+
+    private JPanel buildMenuItemCard(MenuItem item) {
+        JPanel card = Design.createRoundedCard(new BorderLayout(12, 0), 18);
+        card.setBorder(new EmptyBorder(10, 10, 14, 12));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 102));
+
+        JLabel thumb = Design.createFoodThumbnail(imageMap.get(item.getItemId()), 74);
+
         JPanel details = new JPanel();
         details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
         details.setOpaque(false);
 
-        JLabel category = createSmallLabel(item.getCategory());
-        JLabel name = createLabel(item.getName(), 17, Design.NAVY);
-        JLabel price = createLabel(formatPrice(item.getPrice()), 15, Design.ORANGE);
+        JLabel name = Design.createLeftLabel(item.getName(), Font.BOLD, 15, Design.NAVY);
+        JLabel desc = Design.createLeftLabel(
+                descMap.getOrDefault(item.getItemId(), item.getCategory()),
+                Font.PLAIN, 11, Design.MUTED);
+        JLabel price = Design.createLeftLabel(Design.formatPrice(item.getPrice()), Font.BOLD, 14, Design.ORANGE);
 
-        details.add(category);
-        details.add(Box.createVerticalStrut(5));
         details.add(name);
-        details.add(Box.createVerticalStrut(7));
+        details.add(Box.createVerticalStrut(2));
+        details.add(desc);
+        details.add(Box.createVerticalGlue());
         details.add(price);
 
-        // QUANTITY CONTROLS
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        controls.setOpaque(false);
+        JPanel actionPanel = buildStepper(item);
 
-        OrderItem existing = orderItems.get(item);
-        String initialQty = existing == null ? "0" : String.valueOf(existing.getQuantity());
-
-        JLabel quantity = createLabel(initialQty, 15, Design.NAVY);
-        quantity.setHorizontalAlignment(SwingConstants.CENTER);
-        quantity.setPreferredSize(new Dimension(28, 30));
-
-        quantityLabels.put(item, quantity);
-
-        JButton minus = createSolidButton("-", Design.BACKGROUND, Design.NAVY, true);
-        JButton plus = createSolidButton("+", Design.ORANGE, Color.WHITE, false);
-
-        minus.addActionListener(e -> decrementItem(item));
-        plus.addActionListener(e -> incrementItem(item));
-
-        controls.add(minus);
-        controls.add(quantity);
-        controls.add(plus);
-
+        card.add(thumb, BorderLayout.WEST);
         card.add(details, BorderLayout.CENTER);
-        card.add(controls, BorderLayout.SOUTH);
-        card.setPreferredSize(new Dimension(200, 145));
-
+        card.add(actionPanel, BorderLayout.EAST);
         return card;
     }
 
-    // ORDER PANEL
-    private JPanel buildOrderPanel() {
-        JPanel panel = new JPanel(new BorderLayout(0, 15));
-        panel.setPreferredSize(new Dimension(300, 0));
-        panel.setBackground(Color.WHITE);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Design.LINE),
-                new EmptyBorder(18, 18, 18, 18)
-        ));
+    private JPanel buildStepper(MenuItem item) {
+        JPanel container = new JPanel(new GridBagLayout());
+        container.setOpaque(false);
 
-        JLabel title = createLabel("Your Order", 21, Design.NAVY);
-        itemCount = createSmallLabel("0 items");
-
-        // ESTIMATED PREP TIME BADGE
-        estTimeLabel = new JLabel("Est. Time: --") {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(new Color(255, 237, 213));
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-        estTimeLabel.setFont(Design.font(Font.BOLD, 12));
-        estTimeLabel.setForeground(Design.ORANGE);
-        estTimeLabel.setBorder(new EmptyBorder(4, 10, 4, 10));
-
-        JPanel metaRow = new JPanel(new BorderLayout());
-        metaRow.setOpaque(false);
-        metaRow.setBorder(new EmptyBorder(6, 0, 0, 0));
-        metaRow.add(itemCount, BorderLayout.WEST);
-        metaRow.add(estTimeLabel, BorderLayout.EAST);
-
-        JPanel heading = new JPanel(new BorderLayout());
-        heading.setOpaque(false);
-        heading.add(title, BorderLayout.NORTH);
-        heading.add(metaRow, BorderLayout.SOUTH);
-
-        orderList = new JPanel();
-        orderList.setLayout(new BoxLayout(orderList, BoxLayout.Y_AXIS));
-        orderList.setBackground(Color.WHITE);
-
-        JScrollPane scroll = new JScrollPane(orderList);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Color.WHITE);
-        scroll.getVerticalScrollBar().setUnitIncrement(12);
-
-        JPanel bottom = new JPanel(new BorderLayout(0, 12));
-        bottom.setOpaque(false);
-
-        totalLabel = createLabel("PHP 0.00", 22, Design.NAVY);
-
-        JButton proceed = createSolidButton("Proceed to Payment", Design.ORANGE, Color.WHITE, false);
-        proceed.setPreferredSize(new Dimension(240, 46));
-        proceed.addActionListener(e -> proceedToPayment());
-
-        bottom.add(totalLabel, BorderLayout.NORTH);
-        bottom.add(proceed, BorderLayout.SOUTH);
-
-        panel.add(heading, BorderLayout.NORTH);
-        panel.add(scroll, BorderLayout.CENTER);
-        panel.add(bottom, BorderLayout.SOUTH);
-
-        return panel;
-    }
-
-    // REFRESH ORDER SUMMARY
-    private void refreshOrder() {
-        orderList.removeAll();
-
-        int count = 0;
-
-        for (Map.Entry<MenuItem, OrderItem> entry : orderItems.entrySet()) {
-            MenuItem item = entry.getKey();
-            OrderItem orderItem = entry.getValue();
-
-            count += orderItem.getQuantity();
-
-            JPanel row = new JPanel(new BorderLayout(5, 5));
-            row.setOpaque(false);
-            row.setBorder(new EmptyBorder(8, 0, 8, 0));
-
-            JPanel info = new JPanel();
-            info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
-            info.setOpaque(false);
-
-            JLabel name = createLabel(item.getName(), 13, Design.NAVY);
-            JLabel price = createSmallLabel(
-                    orderItem.getQuantity() + " x " + formatPrice(item.getPrice())
-            );
-
-            info.add(name);
-            info.add(Box.createVerticalStrut(4));
-            info.add(price);
-
-            JLabel subtotal = createLabel(
-                    formatPrice(item.getPrice() * orderItem.getQuantity()),
-                    13,
-                    Design.ORANGE
-            );
-
-            row.add(info, BorderLayout.CENTER);
-            row.add(subtotal, BorderLayout.EAST);
-
-            orderList.add(row);
-            orderList.add(new JSeparator());
-        }
-
-        int estMinutes = calculateEstimatedTime(count);
-
-        itemCount.setText(count + (count == 1 ? " item" : " items"));
-        estTimeLabel.setText(count == 0 ? "Est. Time: --" : "Est. ~" + estMinutes + " mins");
-        totalLabel.setText(formatPrice(order.computeTotal()));
-
-        orderList.revalidate();
-        orderList.repaint();
-    }
-
-    private int calculateEstimatedTime(int totalItems) {
-        if (totalItems <= 0) {
-            return 0;
-        }
-        // Base kitchen prep time of 5 mins + 3 mins per item
-        return 5 + (totalItems * 3);
-    }
-
-    // ADD ITEM
-    private void incrementItem(MenuItem item) {
-        OrderItem orderItem = orderItems.get(item);
-
-        if (orderItem == null) {
-            orderItem = new OrderItem(item, 1, "Regular", "");
-            orderItems.put(item, orderItem);
-            order.addItem(orderItem);
+        int qty = app.getQuantity(item);
+        if (qty == 0) {
+            JButton addBtn = Design.createPrimaryButton("+ Add", Design.ORANGE, Design.ORANGE_HOVER);
+            addBtn.setPreferredSize(new Dimension(74, 34));
+            addBtn.setFont(Design.font(Font.BOLD, 12));
+            addBtn.addActionListener(e -> {
+                app.incrementItem(item);
+                refresh();
+            });
+            container.add(addBtn);
         } else {
-            orderItem.updateQuantity(orderItem.getQuantity() + 1);
-        }
+            JPanel stepper = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
+            stepper.setOpaque(false);
 
-        updateQuantityLabel(item);
-        refreshOrder();
+            JButton minus = Design.createPillButton("-");
+            minus.setBorder(new EmptyBorder(4, 10, 4, 10));
+            minus.addActionListener(e -> {
+                app.decrementItem(item);
+                refresh();
+            });
+
+            JLabel qtyLabel = Design.createLabel(String.valueOf(qty), Font.BOLD, 14, Design.NAVY);
+            qtyLabel.setPreferredSize(new Dimension(20, 28));
+
+            JButton plus = Design.createPillButton("+");
+            plus.setBorder(new EmptyBorder(4, 10, 4, 10));
+            plus.addActionListener(e -> {
+                app.incrementItem(item);
+                refresh();
+            });
+
+            stepper.add(minus);
+            stepper.add(qtyLabel);
+            stepper.add(plus);
+            container.add(stepper);
+        }
+        return container;
     }
 
-    // REMOVE ITEM
-    private void decrementItem(MenuItem item) {
-        OrderItem orderItem = orderItems.get(item);
-
-        if (orderItem == null) {
-            return;
-        }
-
-        int newQuantity = orderItem.getQuantity() - 1;
-
-        if (newQuantity <= 0) {
-            orderItems.remove(item);
-            order.removeItem(orderItem);
+    public void refresh() {
+        orderTypeBadge.setText(app.getOrderType() + " ▾");
+        int count = app.getTotalItemCount();
+        if (count > 0) {
+            cartSummaryLabel.setText(count + (count == 1 ? " item • " : " items • ")
+                    + Design.formatPrice(app.getCartTotal()));
+            floatingCartBar.setVisible(true);
         } else {
-            orderItem.updateQuantity(newQuantity);
+            floatingCartBar.setVisible(false);
         }
-
-        updateQuantityLabel(item);
-        refreshOrder();
+        renderMenuItems();
     }
 
-    // UPDATE QUANTITY LABEL
-    private void updateQuantityLabel(MenuItem item) {
-        JLabel label = quantityLabels.get(item);
-        if (label == null) {
-            return;
-        }
-
-        OrderItem orderItem = orderItems.get(item);
-        label.setText(orderItem == null ? "0" : String.valueOf(orderItem.getQuantity()));
-    }
-
-    // PROCEED TO PAYMENT
-    private void proceedToPayment() {
-        if (orderItems.isEmpty()) {
-            JOptionPane.showMessageDialog(
-                    this,
-                    "Add at least one item to your order.",
-                    "Empty Order",
-                    JOptionPane.INFORMATION_MESSAGE
-            );
-            return;
-        }
-
-        int totalItems = orderItems.values().stream()
-                .mapToInt(OrderItem::getQuantity)
-                .sum();
-        int estMinutes = calculateEstimatedTime(totalItems);
-
-        new uiPayment(orderType, order, orderItems, estMinutes).setVisible(true);
-        dispose();
-    }
-
-    // DESIGN HELPERS
-    private JLabel createLabel(String text, int size, Color color) {
-        JLabel label = new JLabel(text);
-        label.setFont(Design.font(Font.BOLD, size));
-        label.setForeground(color);
-        return label;
-    }
-
-    private JLabel createSmallLabel(String text) {
-        JLabel label = new JLabel(text);
-        label.setFont(Design.font(Font.PLAIN, 12));
-        label.setForeground(Design.MUTED);
-        return label;
-    }
-
-    /**
-     * Custom-painted button that bypasses WindowsLookAndFeel background overrides.
-     */
-    private JButton createSolidButton(String text, Color bg, Color fg, boolean withBorder) {
-        JButton button = new JButton(text) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-                Color fill = bg;
-                if (getModel().isPressed()) {
-                    fill = bg.darker();
-                } else if (getModel().isRollover()) {
-                    fill = bg.equals(Design.ORANGE) ? Design.ORANGE_HOVER : new Color(238, 242, 246);
-                }
-
-                g2.setColor(fill);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
-
-                if (withBorder) {
-                    g2.setColor(Design.LINE);
-                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
-                }
-
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-
-        button.setFont(Design.font(Font.BOLD, 13));
-        button.setForeground(fg);
-        button.setContentAreaFilled(false);
-        button.setBorderPainted(false);
-        button.setFocusPainted(false);
-        button.setOpaque(false);
-        button.setRolloverEnabled(true);
-        button.setBorder(new EmptyBorder(9, 15, 9, 15));
-        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-
-        return button;
-    }
-
-    static String formatPrice(double price) {
-        return String.format("PHP %,.2f", price);
-    }
-
-    // MENU CATALOG
     private static MenuCatalog createCatalog() {
-        MenuCatalog catalog = new MenuCatalog();
+        MenuCatalog c = new MenuCatalog();
+        c.addItem(createItem(1, "Chicken Adobo", "Meals", 149.00));
+        c.addItem(createItem(2, "Chicken Inasal", "Meals", 159.00));
+        c.addItem(createItem(3, "Sisig with Egg", "Meals", 165.00));
+        c.addItem(createItem(4, "Beef Kaldereta", "Meals", 179.00));
+        c.addItem(createItem(5, "Lumpiang Shanghai", "Snacks", 75.00));
+        c.addItem(createItem(6, "Kwek-Kwek (6 pcs)", "Snacks", 55.00));
+        c.addItem(createItem(7, "Beef Empanada", "Snacks", 65.00));
+        c.addItem(createItem(8, "Calamansi Juice", "Drinks", 45.00));
+        c.addItem(createItem(9, "Sago't Gulaman", "Drinks", 49.00));
+        c.addItem(createItem(10, "Iced Tea", "Drinks", 39.00));
+        c.addItem(createItem(11, "Leche Flan", "Desserts", 69.00));
+        c.addItem(createItem(12, "Ube Halaya", "Desserts", 79.00));
+        return c;
+    }
 
-        // BURGERS
-        catalog.addItem(createItem(1, "Classic Burger", "Burgers", 129));
-        catalog.addItem(createItem(2, "Cheese Burger", "Burgers", 149));
-        catalog.addItem(createItem(3, "Double Burger", "Burgers", 189));
+    private static Map<Integer, String> createImageMap() {
+        Map<Integer, String> map = new LinkedHashMap<>();
+        map.put(1, "chicken adobo.jpg");
+        map.put(2, "chicken inasal.jpg");
+        map.put(3, "sisegg.jpg");
+        map.put(4, "kaldereta.jpg");
+        map.put(5, "lumpia.jpg");
+        map.put(6, "kwekwek.jpg");
+        map.put(7, "empanada.jpg");
+        map.put(8, "calamansi.jpg");
+        map.put(9, "gulaman.jpg");
+        map.put(10, "tea.jpg");
+        map.put(11, "leche.jpg");
+        map.put(12, "ube.jpg");
+        return map;
+    }
 
-        // FRIES
-        catalog.addItem(createItem(4, "Regular Fries", "Fries", 59));
-        catalog.addItem(createItem(5, "Cheese Fries", "Fries", 79));
-        catalog.addItem(createItem(6, "Loaded Fries", "Fries", 99));
-
-        // DRINKS
-        catalog.addItem(createItem(7, "Iced Tea", "Drinks", 39));
-        catalog.addItem(createItem(8, "Coke", "Drinks", 45));
-        catalog.addItem(createItem(9, "Lemon Juice", "Drinks", 49));
-
-        // MAIN DISHES
-        catalog.addItem(createItem(10, "Crispy Chicken Meal", "Main Dishes", 159));
-        catalog.addItem(createItem(11, "Chicken Fillet", "Main Dishes", 139));
-        catalog.addItem(createItem(12, "Beef Steak Meal", "Main Dishes", 199));
-
-        // PASTA
-        catalog.addItem(createItem(13, "Spaghetti", "Pasta", 139));
-        catalog.addItem(createItem(14, "Carbonara", "Pasta", 149));
-
-        // DESSERTS
-        catalog.addItem(createItem(15, "Chocolate Sundae", "Desserts", 49));
-        catalog.addItem(createItem(16, "Vanilla Ice Cream", "Desserts", 39));
-
-        return catalog;
+    private static Map<Integer, String> createDescMap() {
+        Map<Integer, String> map = new LinkedHashMap<>();
+        map.put(1, "Savory braised chicken with garlic rice");
+        map.put(2, "Grilled annatto chicken with java rice");
+        map.put(3, "Crispy pork sisig topped with egg");
+        map.put(4, "Rich tomato beef stew with veggies");
+        map.put(5, "Crispy golden pork spring rolls");
+        map.put(6, "Orange-battered quail eggs with dip");
+        map.put(7, "Flaky pastry filled with spiced beef");
+        map.put(8, "Refreshing freshly squeezed citrus");
+        map.put(9, "Sweet brown sugar drink with pearls");
+        map.put(10, "Chilled house-brewed iced tea");
+        map.put(11, "Creamy caramel custard dessert");
+        map.put(12, "Velvety purple yam delicacy");
+        return map;
     }
 
     private static MenuItem createItem(int id, String name, String category, double price) {

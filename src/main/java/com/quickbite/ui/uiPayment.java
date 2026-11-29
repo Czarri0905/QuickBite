@@ -8,267 +8,328 @@ import javax.swing.border.EmptyBorder;
 import com.quickbite.model.MenuItem;
 import com.quickbite.model.Order;
 import com.quickbite.model.OrderItem;
+import com.quickbite.service.CashPayment;
+import com.quickbite.service.EWalletPayment;
+import com.quickbite.ui.MobileApp.ReceiptRecord;
 
-public class uiPayment extends JFrame {
+/** Mobile Cart, Checkout, and Digital Receipt screen. */
+public class uiPayment extends JPanel {
 
-    private final String orderType;
-    private final Order order;
-    private final Map<MenuItem, OrderItem> orderItems;
-    private final int estimatedMinutes;
+    private final MobileApp app;
+    private final CardLayout viewCards = new CardLayout();
+    private final JPanel viewContainer = new JPanel(viewCards);
 
-    private String paymentMethod = "Cashless (GCash / Card)";
-    private JButton cashlessBtn;
-    private JButton counterBtn;
-    private JLabel methodNoteLabel;
+    private final JPanel itemsList = new JPanel();
+    private final JLabel orderTypeTag = Design.createLabel("Dine In", Font.BOLD, 12, Design.ORANGE);
+    private final JLabel totalValueLabel = Design.createLabel("PHP 0.00", Font.BOLD, 20, Design.NAVY);
 
-    public uiPayment(String orderType, Order order, Map<MenuItem, OrderItem> orderItems, int estimatedMinutes) {
-        super("QuickBite Payment");
-        this.orderType = orderType;
-        this.order = order;
-        this.orderItems = orderItems;
-        this.estimatedMinutes = estimatedMinutes;
+    // Payment method controls
+    private boolean useEWallet = false;
+    private final JButton cashChip = Design.createChipButton("Cash", true);
+    private final JButton ewalletChip = Design.createChipButton("E-Wallet", false);
+    private final JPanel paymentFieldsPanel = new JPanel(new CardLayout());
+    private final JTextField cashTenderedField = Design.createTextField("Amount tendered (e.g. 500)");
+    private final JComboBox<String> providerCombo = Design.createComboBox("Gcash", "Maya", "GrabPay");
+    private final JTextField referenceField = Design.createTextField("Reference number (e.g. 123456)");
+    private final JLabel payErrorLabel = Design.createLeftLabel(" ", Font.PLAIN, 12, Design.DANGER);
 
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(850, 650);
-        setMinimumSize(new Dimension(700, 550));
-        setLocationRelativeTo(null);
+    // Receipt labels
+    private final JLabel receiptOrderNo = Design.createLabel("Order #101", Font.BOLD, 22, Design.NAVY);
+    private final JLabel receiptMeta = Design.createLabel("", Font.PLAIN, 13, Design.MUTED);
+    private final JLabel receiptAmount = Design.createLabel("", Font.BOLD, 26, Design.ORANGE);
+    private final JLabel receiptLine = Design.createLabel("", Font.PLAIN, 12, Design.NAVY);
 
-        JPanel page = new JPanel(new BorderLayout(20, 20));
-        page.setBackground(Design.BACKGROUND);
-        page.setBorder(new EmptyBorder(25, 30, 25, 30));
+    public uiPayment(MobileApp app) {
+        this.app = app;
+        setLayout(new BorderLayout());
+        setBackground(Design.BACKGROUND);
 
-        page.add(buildHeader(), BorderLayout.NORTH);
-        page.add(buildBody(), BorderLayout.CENTER);
+        viewContainer.setOpaque(false);
+        viewContainer.add(buildEmptyView(), "EMPTY");
+        viewContainer.add(buildCheckoutView(), "CHECKOUT");
+        viewContainer.add(buildReceiptView(), "RECEIPT");
 
-        setContentPane(page);
-        updateMethodSelection();
+        add(viewContainer, BorderLayout.CENTER);
+        refresh();
     }
 
-    private JPanel buildHeader() {
+    private JPanel buildEmptyView() {
+        JPanel empty = new JPanel();
+        empty.setLayout(new BoxLayout(empty, BoxLayout.Y_AXIS));
+        empty.setOpaque(false);
+        empty.setBorder(new EmptyBorder(90, 32, 40, 32));
+
+        empty.add(Box.createVerticalGlue());
+        empty.add(Design.createLabel("🛒", Font.PLAIN, 54, Design.MUTED));
+        empty.add(Box.createVerticalStrut(12));
+        empty.add(Design.createLabel("Your cart is empty", Font.BOLD, 20, Design.NAVY));
+        empty.add(Box.createVerticalStrut(6));
+        empty.add(Design.createLabel("Add delicious Filipino dishes from the menu.", Font.PLAIN, 13, Design.MUTED));
+        empty.add(Box.createVerticalStrut(22));
+
+        JButton browse = Design.createPrimaryButton("Browse Menu", Design.ORANGE, Design.ORANGE_HOVER);
+        browse.setAlignmentX(Component.CENTER_ALIGNMENT);
+        browse.addActionListener(e -> app.navigateTo(MobileApp.SCREEN_MENU));
+        empty.add(browse);
+        empty.add(Box.createVerticalGlue());
+        return empty;
+    }
+
+    private JPanel buildCheckoutView() {
+        JPanel panel = new JPanel(new BorderLayout(0, 10));
+        panel.setOpaque(false);
+        panel.setBorder(new EmptyBorder(14, 16, 12, 16));
+
+        // Header
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
+        JPanel titleGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        titleGroup.setOpaque(false);
+        titleGroup.add(Design.createLeftLabel("Your Cart", Font.BOLD, 24, Design.NAVY));
+        titleGroup.add(orderTypeTag);
 
-        JPanel titlePanel = new JPanel();
-        titlePanel.setLayout(new BoxLayout(titlePanel, BoxLayout.Y_AXIS));
-        titlePanel.setOpaque(false);
-
-        JLabel logo = createLabel("QUICKBITE", 18, Design.ORANGE);
-        JLabel title = createLabel("Checkout & Payment", 27, Design.NAVY);
-        JLabel subtitle = createSmallLabel(orderType + " Order  •  Estimated Prep Time: ~" + estimatedMinutes + " mins");
-
-        titlePanel.add(logo);
-        titlePanel.add(Box.createVerticalStrut(8));
-        titlePanel.add(title);
-        titlePanel.add(Box.createVerticalStrut(4));
-        titlePanel.add(subtitle);
-
-        JButton back = createSolidButton("Back to Menu", Color.WHITE, Design.NAVY, true);
-        back.addActionListener(e -> {
-            new uiMenu(orderType).setVisible(true);
-            dispose();
+        JButton clearBtn = Design.createPillButton("Clear");
+        clearBtn.addActionListener(e -> {
+            app.clearCart();
+            refresh();
         });
 
-        header.add(titlePanel, BorderLayout.CENTER);
-        header.add(back, BorderLayout.EAST);
-        return header;
+        header.add(titleGroup, BorderLayout.WEST);
+        header.add(clearBtn, BorderLayout.EAST);
+
+        // Items scroll
+        itemsList.setLayout(new BoxLayout(itemsList, BoxLayout.Y_AXIS));
+        itemsList.setOpaque(false);
+        JScrollPane scroll = new JScrollPane(itemsList);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+
+        // Payment & Total bottom card
+        JPanel bottomCard = Design.createRoundedCard(new BorderLayout(0, 10), 20);
+        bottomCard.setBorder(new EmptyBorder(14, 16, 16, 16));
+
+        JPanel methodHeader = new JPanel(new BorderLayout());
+        methodHeader.setOpaque(false);
+        methodHeader.add(Design.createLeftLabel("Payment Method", Font.BOLD, 14, Design.NAVY), BorderLayout.WEST);
+
+        JPanel chips = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        chips.setOpaque(false);
+        cashChip.addActionListener(e -> switchPaymentMethod(false));
+        ewalletChip.addActionListener(e -> switchPaymentMethod(true));
+        chips.add(cashChip);
+        chips.add(ewalletChip);
+        methodHeader.add(chips, BorderLayout.EAST);
+
+        // Cash panel
+        JPanel cashPanel = new JPanel(new BorderLayout());
+        cashPanel.setOpaque(false);
+        cashPanel.add(cashTenderedField, BorderLayout.CENTER);
+
+        // E-wallet panel
+        JPanel ewalletPanel = new JPanel(new GridLayout(1, 2, 8, 0));
+        ewalletPanel.setOpaque(false);
+        ewalletPanel.add(providerCombo);
+        ewalletPanel.add(referenceField);
+
+        paymentFieldsPanel.setOpaque(false);
+        paymentFieldsPanel.add(cashPanel, "CASH");
+        paymentFieldsPanel.add(ewalletPanel, "EWALLET");
+
+        JPanel totalRow = new JPanel(new BorderLayout());
+        totalRow.setOpaque(false);
+        totalRow.add(Design.createLeftLabel("Total", Font.BOLD, 16, Design.MUTED), BorderLayout.WEST);
+        totalRow.add(totalValueLabel, BorderLayout.EAST);
+
+        JButton payBtn = Design.createPrimaryButton("Place Order & Pay", Design.ORANGE, Design.ORANGE_HOVER);
+        payBtn.addActionListener(e -> processCheckout());
+
+        JPanel payTop = new JPanel();
+        payTop.setLayout(new BoxLayout(payTop, BoxLayout.Y_AXIS));
+        payTop.setOpaque(false);
+        payTop.add(methodHeader);
+        payTop.add(Box.createVerticalStrut(8));
+        payTop.add(paymentFieldsPanel);
+        payTop.add(Box.createVerticalStrut(4));
+        payTop.add(payErrorLabel);
+
+        JPanel payFooter = new JPanel(new BorderLayout(0, 8));
+        payFooter.setOpaque(false);
+        payFooter.add(totalRow, BorderLayout.NORTH);
+        payFooter.add(payBtn, BorderLayout.SOUTH);
+
+        bottomCard.add(payTop, BorderLayout.NORTH);
+        bottomCard.add(payFooter, BorderLayout.SOUTH);
+
+        panel.add(header, BorderLayout.NORTH);
+        panel.add(scroll, BorderLayout.CENTER);
+        panel.add(bottomCard, BorderLayout.SOUTH);
+        return panel;
     }
 
-    private JPanel buildBody() {
-        JPanel body = new JPanel(new GridLayout(1, 2, 20, 0));
-        body.setOpaque(false);
+    private JPanel buildReceiptView() {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setOpaque(false);
+        panel.setBorder(new EmptyBorder(40, 24, 28, 24));
 
-        body.add(buildReceiptCard());
-        body.add(buildPaymentCard());
-        return body;
+        JPanel card = Design.createRoundedCard(new BorderLayout(), 24);
+        card.setBorder(new EmptyBorder(28, 22, 28, 22));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 360));
+
+        JPanel content = new JPanel();
+        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
+        content.setOpaque(false);
+
+        JLabel check = Design.createLabel("✓", Font.BOLD, 42, Design.SUCCESS);
+        JLabel confirmed = Design.createLabel("Order Confirmed!", Font.BOLD, 22, Design.NAVY);
+        content.add(check);
+        content.add(Box.createVerticalStrut(6));
+        content.add(confirmed);
+        content.add(Box.createVerticalStrut(4));
+        content.add(receiptOrderNo);
+        content.add(Box.createVerticalStrut(8));
+        content.add(receiptMeta);
+        content.add(Box.createVerticalStrut(14));
+        content.add(receiptAmount);
+        content.add(Box.createVerticalStrut(12));
+        content.add(receiptLine);
+
+        card.add(content, BorderLayout.CENTER);
+
+        JButton orderMore = Design.createPrimaryButton("Order More", Design.ORANGE, Design.ORANGE_HOVER);
+        orderMore.setAlignmentX(Component.CENTER_ALIGNMENT);
+        orderMore.addActionListener(e -> app.navigateTo(MobileApp.SCREEN_MENU));
+
+        JButton viewProfile = Design.createPillButton("View Order History");
+        viewProfile.setAlignmentX(Component.CENTER_ALIGNMENT);
+        viewProfile.addActionListener(e -> app.navigateTo(MobileApp.SCREEN_PROFILE));
+
+        panel.add(Box.createVerticalGlue());
+        panel.add(card);
+        panel.add(Box.createVerticalStrut(20));
+        panel.add(orderMore);
+        panel.add(Box.createVerticalStrut(10));
+        panel.add(viewProfile);
+        panel.add(Box.createVerticalGlue());
+        return panel;
     }
 
-    private JPanel buildReceiptCard() {
-        JPanel card = new JPanel(new BorderLayout(0, 15));
-        card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Design.LINE),
-                new EmptyBorder(20, 20, 20, 20)
-        ));
+    private void switchPaymentMethod(boolean ewallet) {
+        this.useEWallet = ewallet;
+        Design.setChipActive(cashChip, !ewallet);
+        Design.setChipActive(ewalletChip, ewallet);
+        payErrorLabel.setText(" ");
+        CardLayout cl = (CardLayout) paymentFieldsPanel.getLayout();
+        cl.show(paymentFieldsPanel, ewallet ? "EWALLET" : "CASH");
+    }
 
-        JLabel heading = createLabel("Order Summary", 20, Design.NAVY);
+    private void processCheckout() {
+        Order order = app.getCurrentOrder();
+        double total = order.computeTotal();
+        String methodSummary;
 
-        JPanel list = new JPanel();
-        list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
-        list.setBackground(Color.WHITE);
-
-        for (Map.Entry<MenuItem, OrderItem> entry : orderItems.entrySet()) {
-            MenuItem item = entry.getKey();
-            OrderItem oi = entry.getValue();
-
-            JPanel row = new JPanel(new BorderLayout());
-            row.setOpaque(false);
-            row.setBorder(new EmptyBorder(8, 0, 8, 0));
-
-            JLabel itemLabel = createLabel(oi.getQuantity() + "x  " + item.getName(), 14, Design.NAVY);
-            JLabel priceLabel = createLabel(
-                    uiMenu.formatPrice(item.getPrice() * oi.getQuantity()), 14, Design.NAVY);
-
-            row.add(itemLabel, BorderLayout.WEST);
-            row.add(priceLabel, BorderLayout.EAST);
-
-            list.add(row);
-            list.add(new JSeparator());
+        if (!useEWallet) {
+            String raw = cashTenderedField.getText().trim();
+            double tendered;
+            try {
+                tendered = raw.isEmpty() ? total : Double.parseDouble(raw);
+            } catch (NumberFormatException ex) {
+                payErrorLabel.setText("Enter a valid cash amount.");
+                return;
+            }
+            CashPayment cash = new CashPayment(tendered);
+            if (!cash.process(order)) {
+                payErrorLabel.setText("Cash must be at least " + Design.formatPrice(total));
+                return;
+            }
+            methodSummary = String.format("Cash (Change: %s)", Design.formatPrice(cash.getChange(order)));
+        } else {
+            String provider = (String) providerCombo.getSelectedItem();
+            String ref = referenceField.getText().trim();
+            if (ref.isEmpty()) {
+                payErrorLabel.setText("Enter your " + provider + " reference number.");
+                return;
+            }
+            EWalletPayment wallet = new EWalletPayment(provider, ref, total + 1000.0);
+            if (!wallet.process(order)) {
+                payErrorLabel.setText("E-Wallet payment validation failed.");
+                return;
+            }
+            methodSummary = provider + " (Ref: " + ref + ")";
         }
 
-        JScrollPane scroll = new JScrollPane(list);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.getViewport().setBackground(Color.WHITE);
+        payErrorLabel.setText(" ");
+        cashTenderedField.setText("");
+        referenceField.setText("");
 
-        JPanel footer = new JPanel(new BorderLayout(0, 8));
-        footer.setOpaque(false);
-        footer.setBorder(new EmptyBorder(10, 0, 0, 0));
-
-        JLabel timeRow = createLabel("Estimated Prep Time: ~" + estimatedMinutes + " mins", 14, Design.ORANGE);
-        JLabel totalRow = createLabel("Total Due: " + uiMenu.formatPrice(order.computeTotal()), 22, Design.NAVY);
-
-        footer.add(timeRow, BorderLayout.NORTH);
-        footer.add(totalRow, BorderLayout.SOUTH);
-
-        card.add(heading, BorderLayout.NORTH);
-        card.add(scroll, BorderLayout.CENTER);
-        card.add(footer, BorderLayout.SOUTH);
-        return card;
+        ReceiptRecord rec = app.completeOrder(methodSummary);
+        receiptOrderNo.setText("Order #" + rec.orderNo);
+        receiptMeta.setText(rec.orderType + " • " + rec.itemCount + " items • " + rec.txnId);
+        receiptAmount.setText(Design.formatPrice(rec.total));
+        receiptLine.setText(rec.paymentMethod);
+        viewCards.show(viewContainer, "RECEIPT");
     }
 
-    private JPanel buildPaymentCard() {
-        JPanel card = new JPanel(new BorderLayout(0, 15));
-        card.setBackground(Color.WHITE);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Design.LINE),
-                new EmptyBorder(20, 20, 20, 20)
-        ));
+    public void refresh() {
+        if (app.getCartItems().isEmpty()) {
+            viewCards.show(viewContainer, "EMPTY");
+            return;
+        }
 
-        JLabel heading = createLabel("Select Payment Method", 20, Design.NAVY);
+        orderTypeTag.setText("• " + app.getOrderType());
+        totalValueLabel.setText(Design.formatPrice(app.getCartTotal()));
+        payErrorLabel.setText(" ");
 
-        JPanel options = new JPanel();
-        options.setLayout(new BoxLayout(options, BoxLayout.Y_AXIS));
-        options.setOpaque(false);
+        itemsList.removeAll();
+        for (Map.Entry<MenuItem, OrderItem> entry : app.getCartItems().entrySet()) {
+            itemsList.add(buildCartItemRow(entry.getKey(), entry.getValue()));
+            itemsList.add(Box.createVerticalStrut(8));
+        }
+        itemsList.revalidate();
+        itemsList.repaint();
+        viewCards.show(viewContainer, "CHECKOUT");
+    }
 
-        cashlessBtn = createSolidButton("Cashless (GCash / Maya / Card)", Design.NAVY, Color.WHITE, false);
-        cashlessBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
-        cashlessBtn.addActionListener(e -> {
-            paymentMethod = "Cashless (GCash / Card)";
-            updateMethodSelection();
+    private JPanel buildCartItemRow(MenuItem item, OrderItem orderItem) {
+        JPanel row = Design.createRoundedCard(new BorderLayout(10, 0), 16);
+        row.setBorder(new EmptyBorder(10, 14, 14, 12));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 76));
+
+        JPanel info = new JPanel();
+        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+        info.setOpaque(false);
+        info.add(Design.createLeftLabel(item.getName(), Font.BOLD, 14, Design.NAVY));
+        info.add(Box.createVerticalStrut(3));
+        info.add(Design.createLeftLabel(Design.formatPrice(orderItem.getSubtotal()), Font.BOLD, 13, Design.ORANGE));
+
+        JPanel stepper = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 8));
+        stepper.setOpaque(false);
+
+        JButton minus = Design.createPillButton("-");
+        minus.setBorder(new EmptyBorder(4, 10, 4, 10));
+        minus.addActionListener(e -> {
+            app.decrementItem(item);
+            refresh();
         });
 
-        counterBtn = createSolidButton("Pay at Counter (Cash)", Color.WHITE, Design.NAVY, true);
-        counterBtn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 55));
-        counterBtn.addActionListener(e -> {
-            paymentMethod = "Pay at Counter (Cash)";
-            updateMethodSelection();
+        JLabel qty = Design.createLabel(String.valueOf(orderItem.getQuantity()), Font.BOLD, 14, Design.NAVY);
+        qty.setPreferredSize(new Dimension(22, 26));
+
+        JButton plus = Design.createPillButton("+");
+        plus.setBorder(new EmptyBorder(4, 10, 4, 10));
+        plus.addActionListener(e -> {
+            app.incrementItem(item);
+            refresh();
         });
 
-        methodNoteLabel = createSmallLabel("");
-        methodNoteLabel.setBorder(new EmptyBorder(12, 4, 0, 4));
+        stepper.add(minus);
+        stepper.add(qty);
+        stepper.add(plus);
 
-        options.add(Box.createVerticalStrut(10));
-        options.add(cashlessBtn);
-        options.add(Box.createVerticalStrut(12));
-        options.add(counterBtn);
-        options.add(methodNoteLabel);
-
-        JButton confirmBtn = createSolidButton("Confirm & Place Order", Design.ORANGE, Color.WHITE, false);
-        confirmBtn.setPreferredSize(new Dimension(240, 50));
-        confirmBtn.addActionListener(e -> completeOrder());
-
-        card.add(heading, BorderLayout.NORTH);
-        card.add(options, BorderLayout.CENTER);
-        card.add(confirmBtn, BorderLayout.SOUTH);
-        return card;
-    }
-
-    private void updateMethodSelection() {
-        boolean isCashless = paymentMethod.startsWith("Cashless");
-
-        cashlessBtn.setBackground(isCashless ? Design.NAVY : Color.WHITE);
-        cashlessBtn.setForeground(isCashless ? Color.WHITE : Design.NAVY);
-
-        counterBtn.setBackground(!isCashless ? Design.NAVY : Color.WHITE);
-        counterBtn.setForeground(!isCashless ? Color.WHITE : Design.NAVY);
-
-        methodNoteLabel.setText(isCashless
-                ? "<html>Scan the QR code or tap your card on the kiosk terminal after confirming.</html>"
-                : "<html>Please present your queue slip and pay at the counter to begin preparation.</html>");
-
-        cashlessBtn.repaint();
-        counterBtn.repaint();
-    }
-
-    private void completeOrder() {
-        String receipt = "Order Confirmed!\n\n"
-                + "Order Type: " + orderType + "\n"
-                + "Payment Method: " + paymentMethod + "\n"
-                + "Total Paid: " + uiMenu.formatPrice(order.computeTotal()) + "\n"
-                + "Estimated Ready Time: ~" + estimatedMinutes + " mins\n\n"
-                + "Thank you for ordering with QuickBite!";
-
-        JOptionPane.showMessageDialog(
-                this,
-                receipt,
-                "Order Complete",
-                JOptionPane.INFORMATION_MESSAGE
-        );
-
-        new Login().showUi();
-        dispose();
-    }
-
-    private JLabel createLabel(String text, int size, Color color) {
-        JLabel label = new JLabel(text);
-        label.setFont(Design.font(Font.BOLD, size));
-        label.setForeground(color);
-        return label;
-    }
-
-    private JLabel createSmallLabel(String text) {
-        JLabel label = new JLabel(text);
-        label.setFont(Design.font(Font.PLAIN, 13));
-        label.setForeground(Design.MUTED);
-        return label;
-    }
-
-    private JButton createSolidButton(String text, Color bg, Color fg, boolean withBorder) {
-        JButton button = new JButton(text) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-
-                Color currentBg = getBackground();
-                if (getModel().isPressed()) {
-                    currentBg = currentBg.darker();
-                } else if (getModel().isRollover() && currentBg.equals(Design.ORANGE)) {
-                    currentBg = Design.ORANGE_HOVER;
-                }
-
-                g2.setColor(currentBg);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-
-                if (withBorder || currentBg.equals(Color.WHITE)) {
-                    g2.setColor(Design.LINE);
-                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 12, 12);
-                }
-
-                g2.dispose();
-                super.paintComponent(g);
-            }
-        };
-
-        button.setFont(Design.font(Font.BOLD, 14));
-        button.setBackground(bg);
-        button.setForeground(fg);
-        button.setContentAreaFilled(false);
-        button.setBorderPainted(false);
-        button.setFocusPainted(false);
-        button.setOpaque(false);
-        button.setRolloverEnabled(true);
-        button.setBorder(new EmptyBorder(10, 16, 10, 16));
-        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        return button;
+        row.add(info, BorderLayout.CENTER);
+        row.add(stepper, BorderLayout.EAST);
+        return row;
     }
 }

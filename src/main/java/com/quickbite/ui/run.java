@@ -1,20 +1,19 @@
 package com.quickbite.ui;
+
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+
 public class run {
     public static void main(String[] args) {
-        // Set the look and feel to the system default
         try {
-            javax.swing.UIManager.setLookAndFeel(
-                javax.swing.UIManager.getSystemLookAndFeelClassName()
-            );
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception e) {
             e.printStackTrace();
         }
 
-        // Create and show the login window
-        javax.swing.SwingUtilities.invokeLater(() -> {
-            Login loginWindow = new Login();
-            loginWindow.showUi();
+        SwingUtilities.invokeLater(() -> {
+            MobileApp app = new MobileApp();
+            app.showUi();
         });
     }
-    
 }
