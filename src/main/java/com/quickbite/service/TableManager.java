@@ -1,10 +1,11 @@
 package com.quickbite.service;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 import com.quickbite.model.DiningTable;
 import com.quickbite.model.Order;
-import com.quickbite.model.enums.TableStatus;
 
 public class TableManager {
     private final List<DiningTable> tables;
@@ -51,11 +52,15 @@ public class TableManager {
         
     }
 
-    public void estimateTableWait() {
-        //Implement method here to calculate waiting time
+    public Duration estimateTableWait(DiningTable table) {
+        if(table.getExpectedFreeTime() != null) {
+            Duration waitingTime = Duration.between(LocalDateTime.now(), table.getExpectedFreeTime());
+            return waitingTime.isNegative() ? Duration.ZERO : waitingTime;
+        }
+        return Duration.ZERO;
     }
 
-    public void setTableStatus(DiningTable table, TableStatus status) {
-        //Implement method here to set table status
+    public List<DiningTable> getAllTables() {
+        return new ArrayList<>(tables);
     }
 }

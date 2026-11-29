@@ -1,5 +1,7 @@
 package com.quickbite.model;
-import java.sql.Date;
+
+
+import java.time.LocalDateTime;
 
 import com.quickbite.model.enums.TableStatus;
 
@@ -7,24 +9,28 @@ public class DiningTable {
     private int tableNo;
     private int capacity;
     private TableStatus status;
-    private Date expectedFreeTime;
+    private LocalDateTime expectedFreeTime;
 
     public DiningTable(int tableNo, int capacity) {
         this.tableNo = tableNo;
         this.capacity = capacity;
+        this.expectedFreeTime = null;
         this.status = TableStatus.AVAILABLE;
     }
 
     public void reserve() {
         status = TableStatus.RESERVED;
+        setExpectedFreeTime(LocalDateTime.now().plusMinutes(40));
     }
 
     public void occupy() {
         status = TableStatus.UNAVAILABLE;
+        setExpectedFreeTime(LocalDateTime.now().plusMinutes(50));
     }
 
     public void release() {
         status = TableStatus.AVAILABLE;
+        setExpectedFreeTime(null);
     }
 
     public int getTableNo() {
@@ -37,5 +43,13 @@ public class DiningTable {
 
     public int getCapacity() {
         return capacity;
+    }
+
+    public void setExpectedFreeTime(LocalDateTime expectedFreeTime) {
+        this.expectedFreeTime = expectedFreeTime;
+    }
+
+    public LocalDateTime getExpectedFreeTime() {
+        return expectedFreeTime;
     }
 }
