@@ -24,7 +24,7 @@ public class DiningTable {
     }
 
     public void occupy() {
-        status = TableStatus.UNAVAILABLE;
+        status = TableStatus.OCCUPIED;
         setExpectedFreeTime(LocalDateTime.now().plusMinutes(50));
     }
 
@@ -51,5 +51,9 @@ public class DiningTable {
 
     public LocalDateTime getExpectedFreeTime() {
         return expectedFreeTime;
+    }
+
+    public TableStatus getStatus() {
+        return status;
     }
 }
