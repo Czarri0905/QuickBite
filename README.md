@@ -13,5 +13,5 @@ Developed by: Prince Eco F. Barlisan, Alexis John C. Parba, and Cedji B. Teoxon
    - Open your MySQL client (e.g., SQLyog or MySQL Workbench) and connect to `localhost` on port `3306`.
    - Create a database named `quickbite` (if not created automatically by the script) and execute `QuickBite Database.sql`.
 3. **Configure your local credentials**
-   - Open `src/main/java/com/quickbite/repository/DatabaseConnection.java`.
-   - Update `USERNAME` and `PASSWORD` to match your own local MySQL installation (for example, `root` and `""` on XAMPP, or your custom root password).
+   - In the root `QuickBite` folder, duplicate `db.properties.example` and rename the copy to `db.properties`.
+   - Open `db.properties` and update `db.username` and `db.password` to match your own local MySQL installation (for example, `root` and `""` on XAMPP, or your custom root password).
