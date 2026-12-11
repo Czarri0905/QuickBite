@@ -18,7 +18,7 @@ public class MenuItemRepository {
             "m.price, " +
             "m.available " +
             "FROM menu_item m " +
-            "JOIN category c ON m.category_id = c.category_id";
+            "JOIN category c ON m.category_id = c.category_id ";
 
     private MenuItem mapRow(ResultSet rs) throws SQLException {
         MenuItem item = new MenuItem();
@@ -126,5 +126,72 @@ public class MenuItemRepository {
             e.printStackTrace();
         }
         return item;
+    }
+
+    public boolean update(MenuItem item, int categoryID) {
+        String sql = "UPDATE menu_item SET NAME = ?, category_id = ?, price = ?, available = ? WHERE item_id = ?;";
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setString(1, item.getName());
+            pst.setInt(2, categoryID);
+            pst.setDouble(3, item.getPrice());
+            pst.setInt(4, item.isAvailable() ? 1 : 0);
+            pst.setInt(5, item.getItemId());
+
+            int rowsAffected = pst.executeUpdate();
+            return rowsAffected > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    public boolean updateAvailability(int itemId, boolean available) {
+        String sql = "UPDATE menu_item SET available = ? WHERE item_id = ?;";
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, available ? 1 : 0);
+            pst.setInt(2, itemId);
+
+            int rowsAffected = pst.executeUpdate();
+            return rowsAffected > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    public boolean updatePrice(int itemId, double price) {
+        String sql = "UPDATE menu_item SET price = ? WHERE item_id = ?;";
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setDouble(1, price);
+            pst.setInt(2, itemId);
+
+            int rowsAffected = pst.executeUpdate();
+            return rowsAffected > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+
+    // Soft delete method to mark an item as unavailable instead of deleting it from the database
+    public boolean softDelete(int itemId) {
+        return updateAvailability(itemId, false);
+    }
+
+    // Hard delete method to remove an item from the database
+    public boolean delete(int itemId) {
+        String sql = "DELETE FROM menu_item WHERE item_id = ?;";
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, itemId);
+            int rowsAffected = pst.executeUpdate();
+            return rowsAffected > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
     }
 }
