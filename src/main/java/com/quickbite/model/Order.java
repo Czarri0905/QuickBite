@@ -81,11 +81,27 @@ public class Order {
         return new ArrayList<>(items); // Return a copy to prevent external modification
     }
 
+    public int getOrderNo() {
+        return orderNo;
+    }
+
+    public String getOrderType() {
+        return orderType;
+    }
+
     public void setStatus(OrderStatus status) {
         this.status = status;
     }
 
+    public OrderStatus getStatus() {
+        return status;
+    }
+
     public void setTable(DiningTable table) {
         this.table = table;
+    }
+
+    public DiningTable getTable() {
+        return table;
     }
 }
