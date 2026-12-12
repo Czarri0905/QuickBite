@@ -12,6 +12,12 @@ public class OrderItem {
         this.remarks = remarks;
     }
 
+    public void setItem(MenuItem item) {
+        this.item = item;
+    }
+    public MenuItem getItem() {
+        return item;
+    }
     public double getSubtotal() {
         // Implement logic to calculate the subtotal for the order item
         return item.getPrice() * quantity;
@@ -24,5 +30,21 @@ public class OrderItem {
     public void updateQuantity(int qty) {
         // Implement logic to update the quantity of the order item
         this.quantity = qty;
+    }
+
+    public void setSize(String size) {
+        this.size = size;
+    }
+
+    public String getSize() {
+        return size;
+    }
+
+    public void setRemarks(String remarks) {
+        this.remarks = remarks;
+    }
+
+    public String getRemarks() {
+        return remarks;
     }
 }

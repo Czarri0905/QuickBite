@@ -126,19 +126,20 @@ public class OrderRepository {
                 else
                     throw new SQLException("Creating order failed, no ID obtained.");
             }
-        } 
+        }
         return order;
     }
 
-    public void updateStatus(int orderNo, OrderStatus newStatus) {
+    public boolean updateStatus(int orderNo, OrderStatus newStatus) {
         String sql = "UPDATE orders SET status = ? WHERE order_no = ?";
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setString(1, newStatus.name());
             pst.setInt(2, orderNo);
-            pst.executeUpdate();
+            return pst.executeUpdate() > 0;
         } catch (SQLException e) {
             e.printStackTrace();
         }
+        return false;
     }
 }
