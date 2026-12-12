@@ -1,7 +1,6 @@
 package com.quickbite.repository;
 
 import com.quickbite.model.Order;
-import com.quickbite.model.enums.OrderStatus;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,7 +10,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Connection;
 import java.sql.Statement;
-import com.quickbite.model.MenuItem;
+import java.sql.Types;
+
 import com.quickbite.model.enums.OrderStatus;
 import com.quickbite.model.DiningTable;
 
@@ -54,5 +54,91 @@ public class OrderRepository {
             e.printStackTrace();
         }
         return allOrders;
+    }
+
+    public Order findByOrderNo(int orderNo) {
+        String sql = BASE_STRING + "WHERE o.order_no = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, orderNo);
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next())
+                    return mapRow(rs);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    public List<Order> findByStatus(OrderStatus status) {
+        String sql = BASE_STRING + "WHERE o.status = ? ORDER BY o.created_at ASC, o.order_no ASC";
+        List<Order> ordersByStatus = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setString(1, status.name());
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    ordersByStatus.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return ordersByStatus;
+    }
+
+    public List<Order> findByTableNo(int tableNo) {
+        String sql = BASE_STRING + "WHERE o.table_no = ? ORDER BY o.created_at ASC, o.order_no ASC";
+        List<Order> ordersByTable = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, tableNo);
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    ordersByTable.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return ordersByTable;
+    }
+
+    public Order save(Order order) throws SQLException {
+        String sql = "INSERT INTO orders (order_type, status, table_no) VALUES (?, ?, ?)";
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            pst.setString(1, order.getOrderType());
+            pst.setString(2, order.getStatus().name());
+
+            if (order.getTable() == null)
+                pst.setNull(3, Types.INTEGER);
+            else
+                pst.setInt(3, order.getTable().getTableNo());
+
+            if (pst.executeUpdate() != 1)
+                throw new SQLException("Creating order failed, no rows affected.");
+
+            try (ResultSet generateKeys = pst.getGeneratedKeys()) {
+                if (generateKeys.next())
+                    order.setOrderNo(generateKeys.getInt(1));
+                else
+                    throw new SQLException("Creating order failed, no ID obtained.");
+            }
+        } 
+        return order;
+    }
+
+    public void updateStatus(int orderNo, OrderStatus newStatus) {
+        String sql = "UPDATE orders SET status = ? WHERE order_no = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setString(1, newStatus.name());
+            pst.setInt(2, orderNo);
+            pst.executeUpdate();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
     }
 }

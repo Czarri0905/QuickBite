@@ -81,6 +81,10 @@ public class Order {
         return new ArrayList<>(items); // Return a copy to prevent external modification
     }
 
+    public void setOrderNo(int orderNo) {
+        this.orderNo = orderNo;
+    }
+
     public int getOrderNo() {
         return orderNo;
     }
