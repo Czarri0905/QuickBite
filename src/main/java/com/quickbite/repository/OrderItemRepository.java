@@ -1,5 +1,6 @@
 package com.quickbite.repository;
 
+import com.quickbite.model.AddOn;
 import com.quickbite.model.MenuItem;
 import com.quickbite.model.OrderItem;
 import java.sql.Connection;
@@ -12,21 +13,16 @@ import java.util.List;
 
 public class OrderItemRepository {
 
-    private static final String BASE_STRING = "SELECT oi.order_item_id," +
+    private static final String BASE_STRING = "SELECT oi.order_item_id, " +
             "oi.order_no, " +
             "oi.item_id, " +
             "mi.NAME AS item_name, " +
             "oi.quantity, " +
             "oi.size, " +
             "oi.remarks, " +
-            "oi.unit_price, " +
-            "a.addon_id, " +
-            "a.NAME AS addon_name, " +
-            "oia.extra_price " +
+            "oi.unit_price " +
             "FROM order_item oi " +
-            "INNER JOIN menu_item mi ON oi.item_id = mi.item_id " +
-            "LEFT JOIN order_item_addon oia ON oi.order_item_id = oia.order_item_id " +
-            "LEFT JOIN add_on a ON oia.addon_id = a.addon_id ";
+            "INNER JOIN menu_item mi ON oi.item_id = mi.item_id ";
 
     private OrderItem mapRowToOrderItem(ResultSet rs) throws SQLException {
         MenuItem menuItem = new MenuItem();
@@ -38,8 +34,8 @@ public class OrderItemRepository {
                 rs.getInt("quantity"),
                 rs.getString("size"),
                 rs.getString("remarks"));
-                orderItem.setOrderItemId(rs.getInt("order_item_id"));
-                orderItem.setUnitPrice(rs.getDouble("unit_price"));
+        orderItem.setOrderItemId(rs.getInt("order_item_id"));
+        orderItem.setUnitPrice(rs.getDouble("unit_price"));
         return orderItem;
     }
 
@@ -56,27 +52,31 @@ public class OrderItemRepository {
             pst.setInt(3, orderItem.getQuantity());
             pst.setString(4, orderItem.getSize());
             pst.setString(5, orderItem.getRemarks());
-            pst.setDouble(6, orderItem.getSubtotal());
+            pst.setDouble(6, orderItem.getUnitPrice());
 
             if (pst.executeUpdate() > 0) {
                 try (ResultSet rs = pst.getGeneratedKeys()) {
-                    if (rs.next())
-                        return rs.getInt(1);
+                    if (rs.next()) {
+                        int id = rs.getInt(1);
+                        orderItem.setOrderItemId(id);
+                        return id;
+                    }
                 }
             }
         }
         throw new SQLException("Failed to save order item for order number: " + orderNo);
     }
 
-    public void addAddons(int orderItemId, int addOnId, double extraPrice) throws SQLException {
-        String sql = "INSERT INTO order_item_addon(order_item_id, addon_id, extra_price) VALUES(?, ?, ?)";
+    public void addAddons(int orderItemId, AddOn addOn) throws SQLException {
+        String sql = "INSERT INTO order_item_addon(order_item_id, addon_id, extra_price) " +
+                "SELECT ?, addon_id, ? FROM add_on WHERE NAME = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql)) {
 
             pst.setInt(1, orderItemId);
-            pst.setInt(2, addOnId);
-            pst.setDouble(3, extraPrice);
+            pst.setDouble(2, addOn.getPrice());
+            pst.setString(3, addOn.getName());
 
             if (pst.executeUpdate() == 0) {
                 throw new SQLException("Failed to add addon for order item ID: " + orderItemId);
@@ -88,7 +88,7 @@ public class OrderItemRepository {
         String sql = BASE_STRING + "WHERE oi.order_item_id = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
-            PreparedStatement pst = conn.prepareStatement(sql)) {
+                PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setInt(1, orderItemId);
 
             try (ResultSet rs = pst.executeQuery()) {
@@ -100,7 +100,29 @@ public class OrderItemRepository {
         throw new SQLException("Order item not found for ID: " + orderItemId);
     }
 
-    public List<OrderItem> findOrderLines(int orderNo) {
-        
+    public List<OrderItem> findByOrderNo(int orderNo) throws SQLException {
+        String sql = BASE_STRING + "WHERE oi.order_no = ?";
+
+        List<OrderItem> orderItems = new ArrayList<>();
+
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, orderNo);
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next())
+                    orderItems.add(mapRowToOrderItem(rs));
+            }
+        }
+        return orderItems;
+    }
+
+    public void saveAll(int orderNo, List<OrderItem> items) throws SQLException {
+        for (OrderItem orderItem : items) {
+            int orderItemId = this.save(orderNo, orderItem);
+            if (orderItem.hasAddOn()) {
+                for (AddOn addOn : orderItem.getAddOns())
+                    this.addAddons(orderItemId, addOn);
+            }
+        }
     }
 }
