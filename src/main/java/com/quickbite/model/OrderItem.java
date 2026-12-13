@@ -1,15 +1,26 @@
 package com.quickbite.model;
 public class OrderItem {
+    private int orderItemId;
     private int quantity;
     private MenuItem item;
     private String size;
     private String remarks;
+    private double unitPrice;
 
     public OrderItem(MenuItem item, int quantity, String size, String remarks) {
         this.item = item;
         this.quantity = quantity;
         this.size = size;
         this.remarks = remarks;
+        unitPrice = item.getPrice(); // Initialize unitPrice with the price of the MenuItem
+    }
+
+    public void setOrderItemId(int orderItemId) {
+        this.orderItemId = orderItemId;
+    }
+
+    public int getOrderItemId() {
+        return orderItemId;
     }
 
     public void setItem(MenuItem item) {
@@ -19,8 +30,8 @@ public class OrderItem {
         return item;
     }
     public double getSubtotal() {
-        // Implement logic to calculate the subtotal for the order item
-        return item.getPrice() * quantity;
+        // Calculate the subtotal based on unit price and quantity
+        return unitPrice * quantity;
     }
 
     public int getQuantity() {
@@ -28,7 +39,6 @@ public class OrderItem {
     }
     
     public void updateQuantity(int qty) {
-        // Implement logic to update the quantity of the order item
         this.quantity = qty;
     }
 
@@ -46,5 +56,13 @@ public class OrderItem {
 
     public String getRemarks() {
         return remarks;
+    }
+
+    public void setUnitPrice(double unitPrice) {
+        this.unitPrice = unitPrice;
+    }
+
+    public double getUnitPrice() {
+        return unitPrice;
     }
 }
