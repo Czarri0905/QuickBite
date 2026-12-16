@@ -1,15 +1,18 @@
 package com.quickbite.ui;
 
 import java.awt.*;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
-import com.quickbite.model.MenuItem;
+import com.quickbite.config.AppConfig;
+import com.quickbite.model.AddOn;
 import com.quickbite.model.Order;
 import com.quickbite.model.OrderItem;
 import com.quickbite.service.CashPayment;
 import com.quickbite.service.EWalletPayment;
+import com.quickbite.service.Payment;
 import com.quickbite.ui.MobileApp.ReceiptRecord;
 
 /** Mobile Cart, Checkout, and Digital Receipt screen. */
@@ -20,8 +23,8 @@ public class uiPayment extends JPanel {
     private final JPanel viewContainer = new JPanel(viewCards);
 
     private final JPanel itemsList = new JPanel();
-    private final JLabel orderTypeTag = Design.createLabel("Dine In", Font.BOLD, 12, Design.ORANGE);
-    private final JLabel totalValueLabel = Design.createLabel("PHP 0.00", Font.BOLD, 20, Design.NAVY);
+    private final JLabel orderTypeTag = Design.createLabel(AppConfig.ORDER_TYPE_DINE_IN, Font.BOLD, 12, Design.ORANGE);
+    private final JLabel totalValueLabel = Design.createLabel(Design.formatPrice(0), Font.BOLD, 20, Design.NAVY);
 
     // Payment method controls
     private boolean useEWallet = false;
@@ -29,7 +32,8 @@ public class uiPayment extends JPanel {
     private final JButton ewalletChip = Design.createChipButton("E-Wallet", false);
     private final JPanel paymentFieldsPanel = new JPanel(new CardLayout());
     private final JTextField cashTenderedField = Design.createTextField("Amount tendered (e.g. 500)");
-    private final JComboBox<String> providerCombo = Design.createComboBox("Gcash", "Maya", "GrabPay");
+    private final JComboBox<String> providerCombo = Design.createComboBox(
+            AppConfig.EWALLET_PROVIDERS.toArray(new String[0]));
     private final JTextField referenceField = Design.createTextField("Reference number (e.g. 123456)");
     private final JLabel payErrorLabel = Design.createLeftLabel(" ", Font.PLAIN, 12, Design.DANGER);
 
@@ -38,6 +42,7 @@ public class uiPayment extends JPanel {
     private final JLabel receiptMeta = Design.createLabel("", Font.PLAIN, 13, Design.MUTED);
     private final JLabel receiptAmount = Design.createLabel("", Font.BOLD, 26, Design.ORANGE);
     private final JLabel receiptLine = Design.createLabel("", Font.PLAIN, 12, Design.NAVY);
+    private final JLabel receiptPrep = Design.createLabel("", Font.BOLD, 12, Design.SUCCESS);
 
     public uiPayment(MobileApp app) {
         this.app = app;
@@ -80,7 +85,6 @@ public class uiPayment extends JPanel {
         panel.setOpaque(false);
         panel.setBorder(new EmptyBorder(14, 16, 12, 16));
 
-        // Header
         JPanel header = new JPanel(new BorderLayout());
         header.setOpaque(false);
         JPanel titleGroup = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
@@ -97,7 +101,6 @@ public class uiPayment extends JPanel {
         header.add(titleGroup, BorderLayout.WEST);
         header.add(clearBtn, BorderLayout.EAST);
 
-        // Items scroll
         itemsList.setLayout(new BoxLayout(itemsList, BoxLayout.Y_AXIS));
         itemsList.setOpaque(false);
         JScrollPane scroll = new JScrollPane(itemsList);
@@ -106,7 +109,6 @@ public class uiPayment extends JPanel {
         scroll.getViewport().setOpaque(false);
         scroll.getVerticalScrollBar().setUnitIncrement(16);
 
-        // Payment & Total bottom card
         JPanel bottomCard = Design.createRoundedCard(new BorderLayout(0, 10), 20);
         bottomCard.setBorder(new EmptyBorder(14, 16, 16, 16));
 
@@ -122,12 +124,10 @@ public class uiPayment extends JPanel {
         chips.add(ewalletChip);
         methodHeader.add(chips, BorderLayout.EAST);
 
-        // Cash panel
         JPanel cashPanel = new JPanel(new BorderLayout());
         cashPanel.setOpaque(false);
         cashPanel.add(cashTenderedField, BorderLayout.CENTER);
 
-        // E-wallet panel
         JPanel ewalletPanel = new JPanel(new GridLayout(1, 2, 8, 0));
         ewalletPanel.setOpaque(false);
         ewalletPanel.add(providerCombo);
@@ -172,11 +172,11 @@ public class uiPayment extends JPanel {
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setOpaque(false);
-        panel.setBorder(new EmptyBorder(40, 24, 28, 24));
+        panel.setBorder(new EmptyBorder(34, 24, 24, 24));
 
         JPanel card = Design.createRoundedCard(new BorderLayout(), 24);
-        card.setBorder(new EmptyBorder(28, 22, 28, 22));
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 360));
+        card.setBorder(new EmptyBorder(26, 22, 26, 22));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 380));
 
         JPanel content = new JPanel();
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -191,10 +191,12 @@ public class uiPayment extends JPanel {
         content.add(receiptOrderNo);
         content.add(Box.createVerticalStrut(8));
         content.add(receiptMeta);
-        content.add(Box.createVerticalStrut(14));
-        content.add(receiptAmount);
         content.add(Box.createVerticalStrut(12));
+        content.add(receiptAmount);
+        content.add(Box.createVerticalStrut(10));
         content.add(receiptLine);
+        content.add(Box.createVerticalStrut(8));
+        content.add(receiptPrep);
 
         card.add(content, BorderLayout.CENTER);
 
@@ -202,7 +204,7 @@ public class uiPayment extends JPanel {
         orderMore.setAlignmentX(Component.CENTER_ALIGNMENT);
         orderMore.addActionListener(e -> app.navigateTo(MobileApp.SCREEN_MENU));
 
-        JButton viewProfile = Design.createPillButton("View Order History");
+        JButton viewProfile = Design.createPillButton("Track Order & History");
         viewProfile.setAlignmentX(Component.CENTER_ALIGNMENT);
         viewProfile.addActionListener(e -> app.navigateTo(MobileApp.SCREEN_PROFILE));
 
@@ -229,6 +231,7 @@ public class uiPayment extends JPanel {
         Order order = app.getCurrentOrder();
         double total = order.computeTotal();
         String methodSummary;
+        Payment payment;
 
         if (!useEWallet) {
             String raw = cashTenderedField.getText().trim();
@@ -244,6 +247,7 @@ public class uiPayment extends JPanel {
                 payErrorLabel.setText("Cash must be at least " + Design.formatPrice(total));
                 return;
             }
+            payment = cash;
             methodSummary = String.format("Cash (Change: %s)", Design.formatPrice(cash.getChange(total)));
         } else {
             String provider = (String) providerCombo.getSelectedItem();
@@ -257,6 +261,7 @@ public class uiPayment extends JPanel {
                 payErrorLabel.setText("E-Wallet payment validation failed.");
                 return;
             }
+            payment = wallet;
             methodSummary = provider + " (Ref: " + ref + ")";
         }
 
@@ -264,27 +269,34 @@ public class uiPayment extends JPanel {
         cashTenderedField.setText("");
         referenceField.setText("");
 
-        ReceiptRecord rec = app.completeOrder(methodSummary);
+        ReceiptRecord rec = app.completeOrder(methodSummary, payment);
         receiptOrderNo.setText("Order #" + rec.orderNo);
-        receiptMeta.setText(rec.orderType + " • " + rec.itemCount + " items • " + rec.txnId);
+        String tablePart = rec.tableNo != null ? " • Table " + rec.tableNo : "";
+        receiptMeta.setText(rec.orderType + tablePart + " • " + rec.itemCount + " items • " + rec.txnId);
         receiptAmount.setText(Design.formatPrice(rec.total));
         receiptLine.setText(rec.paymentMethod);
+        receiptLine.setToolTipText(rec.transaction.generateReceipt());
+        receiptPrep.setText("Sent to Kitchen • Est. " + rec.estimatedMinutes + " mins");
         viewCards.show(viewContainer, "RECEIPT");
     }
 
     public void refresh() {
-        if (app.getCartItems().isEmpty()) {
+        List<OrderItem> items = app.getCartOrderItems();
+        if (items.isEmpty()) {
             viewCards.show(viewContainer, "EMPTY");
             return;
         }
 
-        orderTypeTag.setText("• " + app.getOrderType());
+        String tableSuffix = app.getSelectedTable() != null
+                ? " (Table " + app.getSelectedTable().getTableNo() + ")"
+                : "";
+        orderTypeTag.setText("• " + app.getOrderType() + tableSuffix);
         totalValueLabel.setText(Design.formatPrice(app.getCartTotal()));
         payErrorLabel.setText(" ");
 
         itemsList.removeAll();
-        for (Map.Entry<MenuItem, OrderItem> entry : app.getCartItems().entrySet()) {
-            itemsList.add(buildCartItemRow(entry.getKey(), entry.getValue()));
+        for (OrderItem orderItem : items) {
+            itemsList.add(buildCartItemRow(orderItem));
             itemsList.add(Box.createVerticalStrut(8));
         }
         itemsList.revalidate();
@@ -292,44 +304,56 @@ public class uiPayment extends JPanel {
         viewCards.show(viewContainer, "CHECKOUT");
     }
 
-    private JPanel buildCartItemRow(MenuItem item, OrderItem orderItem) {
+    private JPanel buildCartItemRow(OrderItem orderItem) {
         JPanel row = Design.createRoundedCard(new BorderLayout(10, 0), 16);
         row.setBorder(new EmptyBorder(10, 14, 14, 12));
-        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 76));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 88));
 
         JPanel info = new JPanel();
         info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
         info.setOpaque(false);
-        info.add(Design.createLeftLabel(item.getName(), Font.BOLD, 14, Design.NAVY));
+
+        String itemName = orderItem.getItem() != null ? orderItem.getItem().getName() : "Item";
+        info.add(Design.createLeftLabel(itemName, Font.BOLD, 14, Design.NAVY));
+
+        String meta = buildItemMeta(orderItem);
+        if (!meta.isEmpty()) {
+            info.add(Box.createVerticalStrut(2));
+            info.add(Design.createLeftLabel(meta, Font.PLAIN, 11, Design.MUTED));
+        }
+
         info.add(Box.createVerticalStrut(3));
         info.add(Design.createLeftLabel(Design.formatPrice(orderItem.getSubtotal()), Font.BOLD, 13, Design.ORANGE));
 
-        JPanel stepper = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 8));
-        stepper.setOpaque(false);
-
-        JButton minus = Design.createPillButton("-");
-        minus.setBorder(new EmptyBorder(4, 10, 4, 10));
-        minus.addActionListener(e -> {
-            app.decrementItem(item);
-            refresh();
-        });
-
-        JLabel qty = Design.createLabel(String.valueOf(orderItem.getQuantity()), Font.BOLD, 14, Design.NAVY);
-        qty.setPreferredSize(new Dimension(22, 26));
-
-        JButton plus = Design.createPillButton("+");
-        plus.setBorder(new EmptyBorder(4, 10, 4, 10));
-        plus.addActionListener(e -> {
-            app.incrementItem(item);
-            refresh();
-        });
-
-        stepper.add(minus);
-        stepper.add(qty);
-        stepper.add(plus);
+        JPanel stepper = Design.createQuantityStepper(
+                orderItem.getQuantity(),
+                () -> {
+                    app.decrementOrderItem(orderItem);
+                    refresh();
+                },
+                () -> {
+                    app.incrementOrderItem(orderItem);
+                    refresh();
+                });
 
         row.add(info, BorderLayout.CENTER);
         row.add(stepper, BorderLayout.EAST);
         return row;
+    }
+
+    private String buildItemMeta(OrderItem orderItem) {
+        List<String> parts = new ArrayList<>();
+        if (orderItem.getSize() != null && !"Regular".equals(orderItem.getSize())) {
+            parts.add(orderItem.getSize());
+        }
+        if (orderItem.hasAddOn()) {
+            for (AddOn addOn : orderItem.getAddOns()) {
+                parts.add("+" + addOn.getName());
+            }
+        }
+        if (orderItem.getRemarks() != null && !orderItem.getRemarks().isEmpty()) {
+            parts.add("\"" + orderItem.getRemarks() + "\"");
+        }
+        return String.join(" • ", parts);
     }
 }

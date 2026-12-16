@@ -4,11 +4,20 @@ import java.awt.*;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
-/** Mobile Home / Order Type selection screen. */
+import com.quickbite.config.AppConfig;
+import com.quickbite.config.AppConfig.OrderTypeOption;
+
+/** Mobile Home / Order Type selection screen with data-driven cards and localization. */
 class OrderTypePanel extends JPanel {
 
     private final MobileApp app;
     private final JLabel greetingLabel = Design.createLeftLabel("Hello, Guest!", Font.BOLD, 24, Design.NAVY);
+    private final JLabel subtitleLabel = Design.createLeftLabel("How would you like your order?", Font.PLAIN, 14, Design.MUTED);
+    private final JLabel bannerEyebrow = Design.createLeftLabel("QUICKBITE EXPRESS", Font.BOLD, 11, Design.ORANGE_HOVER);
+    private final JLabel bannerTitle = Design.createLeftLabel("Skip the line & order ahead", Font.BOLD, 16, Color.WHITE);
+    private final JLabel bannerSub = Design.createLeftLabel("Freshly cooked Filipino classics", Font.PLAIN, 12, new Color(210, 218, 230));
+    private final JLabel sectionTitle = Design.createLeftLabel("Start your order", Font.BOLD, 16, Design.NAVY);
+    private final JButton helpBtn = Design.createPillButton("Help");
 
     OrderTypePanel(MobileApp app) {
         this.app = app;
@@ -19,6 +28,7 @@ class OrderTypePanel extends JPanel {
         add(buildHeader(), BorderLayout.NORTH);
         add(buildBody(), BorderLayout.CENTER);
         add(buildFooter(), BorderLayout.SOUTH);
+        refresh();
     }
 
     private JPanel buildHeader() {
@@ -30,7 +40,7 @@ class OrderTypePanel extends JPanel {
         text.setOpaque(false);
         text.add(greetingLabel);
         text.add(Box.createVerticalStrut(4));
-        text.add(Design.createLeftLabel("How would you like your order?", Font.PLAIN, 14, Design.MUTED));
+        text.add(subtitleLabel);
 
         header.add(text, BorderLayout.CENTER);
         header.add(Design.createLogo(44), BorderLayout.EAST);
@@ -58,46 +68,40 @@ class OrderTypePanel extends JPanel {
         JPanel bannerText = new JPanel();
         bannerText.setLayout(new BoxLayout(bannerText, BoxLayout.Y_AXIS));
         bannerText.setOpaque(false);
-        bannerText.add(Design.createLeftLabel("QUICKBITE EXPRESS", Font.BOLD, 11, Design.ORANGE_HOVER));
+        bannerText.add(bannerEyebrow);
         bannerText.add(Box.createVerticalStrut(4));
-        bannerText.add(Design.createLeftLabel("Skip the line & order ahead", Font.BOLD, 16, Color.WHITE));
+        bannerText.add(bannerTitle);
         bannerText.add(Box.createVerticalStrut(2));
-        bannerText.add(Design.createLeftLabel("Freshly cooked Filipino classics", Font.PLAIN, 12, new Color(210, 218, 230)));
+        bannerText.add(bannerSub);
 
         banner.add(bannerText, BorderLayout.CENTER);
         banner.add(Design.createFoodThumbnail("chicken inasal.jpg", 62), BorderLayout.EAST);
 
-        // Order type selection section
+        // Data-driven order type selection cards
         JPanel orderSection = new JPanel(new BorderLayout(0, 12));
         orderSection.setOpaque(false);
-
-        JLabel sectionTitle = Design.createLeftLabel("Start your order", Font.BOLD, 16, Design.NAVY);
         orderSection.add(sectionTitle, BorderLayout.NORTH);
 
-        JPanel cardsGrid = new JPanel(new GridLayout(2, 1, 0, 14));
+        JPanel cardsGrid = new JPanel(new GridLayout(AppConfig.ORDER_TYPE_OPTIONS.size(), 1, 0, 14));
         cardsGrid.setOpaque(false);
 
-        JButton dineIn = Design.createCardButton(
-                "Dine In", "Enjoy your meal at a table", Design.NAVY, Design.NAVY_HOVER);
-        dineIn.addActionListener(e -> {
-            app.setOrderType("Dine In");
-            app.navigateTo(MobileApp.SCREEN_MENU);
-        });
-
-        JButton takeOut = Design.createCardButton(
-                "Take Out", "Packed fresh to go", Design.ORANGE, Design.ORANGE_HOVER);
-        takeOut.addActionListener(e -> {
-            app.setOrderType("Take Out");
-            app.navigateTo(MobileApp.SCREEN_MENU);
-        });
-
-        cardsGrid.add(dineIn);
-        cardsGrid.add(takeOut);
+        for (OrderTypeOption option : AppConfig.ORDER_TYPE_OPTIONS) {
+            Color normal = option.primaryAccent() ? Design.ORANGE : Design.NAVY;
+            Color hover = option.primaryAccent() ? Design.ORANGE_HOVER : Design.NAVY_HOVER;
+            JButton card = Design.createCardButton(option.title(), option.subtitle(), normal, hover);
+            card.addActionListener(e -> {
+                app.setOrderType(option.type());
+                if (AppConfig.ORDER_TYPE_DINE_IN.equals(option.type())) {
+                    app.promptTableSelectionIfNeeded();
+                }
+                app.navigateTo(MobileApp.SCREEN_MENU);
+            });
+            cardsGrid.add(card);
+        }
 
         JPanel cardsWrapper = new JPanel(new BorderLayout());
         cardsWrapper.setOpaque(false);
         cardsWrapper.add(cardsGrid, BorderLayout.NORTH);
-
         orderSection.add(cardsWrapper, BorderLayout.CENTER);
 
         body.add(banner, BorderLayout.NORTH);
@@ -110,20 +114,35 @@ class OrderTypePanel extends JPanel {
         footer.setOpaque(false);
         footer.setBorder(new EmptyBorder(8, 0, 0, 0));
 
-        JComboBox<String> language = Design.createComboBox("English", "Filipino", "Español");
-        JButton help = Design.createPillButton("Help");
-        help.addActionListener(e -> JOptionPane.showMessageDialog(
+        JComboBox<String> languageCombo = Design.createComboBox(
+                AppConfig.SUPPORTED_LANGUAGES.toArray(new String[0]));
+        languageCombo.setSelectedItem(app.getLanguage());
+        languageCombo.addActionListener(e -> {
+            String selected = (String) languageCombo.getSelectedItem();
+            if (selected != null) {
+                app.setLanguage(selected);
+            }
+        });
+
+        helpBtn.addActionListener(e -> JOptionPane.showMessageDialog(
                 this,
-                "Choose Dine In or Take Out to browse the menu, customize your order, and pay.",
-                "QuickBite Help",
+                AppConfig.text(app.getLanguage(), "help_msg"),
+                AppConfig.APP_NAME + " " + AppConfig.text(app.getLanguage(), "help"),
                 JOptionPane.INFORMATION_MESSAGE));
 
-        footer.add(language, BorderLayout.WEST);
-        footer.add(help, BorderLayout.EAST);
+        footer.add(languageCombo, BorderLayout.WEST);
+        footer.add(helpBtn, BorderLayout.EAST);
         return footer;
     }
 
     public void refresh() {
-        greetingLabel.setText("Hello, " + app.getUserName() + "!");
+        String lang = app.getLanguage();
+        greetingLabel.setText(String.format(AppConfig.text(lang, "greeting"), app.getUserName()));
+        subtitleLabel.setText(AppConfig.text(lang, "how_order"));
+        bannerEyebrow.setText(AppConfig.text(lang, "banner_eyebrow"));
+        bannerTitle.setText(AppConfig.text(lang, "banner_title"));
+        bannerSub.setText(AppConfig.text(lang, "banner_sub"));
+        sectionTitle.setText(AppConfig.text(lang, "start_order"));
+        helpBtn.setText(AppConfig.text(lang, "help"));
     }
 }

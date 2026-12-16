@@ -6,6 +6,9 @@ import java.util.Map;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
+import com.quickbite.Quickbite;
+import com.quickbite.config.AppConfig;
+
 /** Mobile-style Login & Sign-Up screen for QuickBite. */
 class Login extends JPanel {
 
@@ -29,8 +32,10 @@ class Login extends JPanel {
     Login(MobileApp app) {
         this.app = app;
         // Demo account ready out of the box
-        accounts.put("demo", new String[] { "1234", "Cedji", "demo@quickbite.app" });
-        accounts.put("demo@quickbite.app", new String[] { "1234", "Cedji", "demo@quickbite.app" });
+        accounts.put(AppConfig.DEMO_USERNAME, new String[] {
+                AppConfig.DEMO_PASSWORD, AppConfig.DEMO_FULL_NAME, AppConfig.DEMO_EMAIL });
+        accounts.put(AppConfig.DEMO_EMAIL, new String[] {
+                AppConfig.DEMO_PASSWORD, AppConfig.DEMO_FULL_NAME, AppConfig.DEMO_EMAIL });
 
         setLayout(new BorderLayout());
         setBackground(Design.BACKGROUND);
@@ -50,9 +55,9 @@ class Login extends JPanel {
 
         header.add(Design.createLogo(64));
         header.add(Box.createVerticalStrut(10));
-        header.add(Design.createLabel("QuickBite", Font.BOLD, 26, Design.NAVY));
+        header.add(Design.createLabel(AppConfig.APP_NAME, Font.BOLD, 26, Design.NAVY));
         header.add(Box.createVerticalStrut(4));
-        header.add(Design.createLabel("Fresh Filipino favorites, fast.", Font.PLAIN, 13, Design.MUTED));
+        header.add(Design.createLabel(AppConfig.APP_TAGLINE, Font.PLAIN, 13, Design.MUTED));
         return header;
     }
 
@@ -125,7 +130,9 @@ class Login extends JPanel {
         wrapper.add(card);
         wrapper.add(Box.createVerticalStrut(12));
 
-        JLabel hint = Design.createLabel("Demo login: demo / 1234", Font.PLAIN, 12, Design.MUTED);
+        JLabel hint = Design.createLabel(
+                "Demo login: " + AppConfig.DEMO_USERNAME + " / " + AppConfig.DEMO_PASSWORD,
+                Font.PLAIN, 12, Design.MUTED);
         wrapper.add(hint);
         return wrapper;
     }
@@ -138,7 +145,7 @@ class Login extends JPanel {
 
         JButton guestBtn = Design.createPillButton("Continue as Guest");
         guestBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        guestBtn.addActionListener(e -> app.signIn("Guest", "guest@quickbite.app"));
+        guestBtn.addActionListener(e -> app.signIn(AppConfig.GUEST_NAME, AppConfig.GUEST_EMAIL));
         bottom.add(guestBtn);
         return bottom;
     }
@@ -219,6 +226,6 @@ class Login extends JPanel {
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new MobileApp().showUi());
+        Quickbite.main(args);
     }
 }

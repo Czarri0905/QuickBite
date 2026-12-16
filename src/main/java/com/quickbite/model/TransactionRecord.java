@@ -12,6 +12,18 @@ public class TransactionRecord {
         this.total = total;
     }
 
+    public String getTransactionNo() {
+        return transactionNo;
+    }
+
+    public Date getDateTime() {
+        return dateTime;
+    }
+
+    public double getTotal() {
+        return total;
+    }
+
     public String generateReceipt() {
         // Implement logic to generate a receipt for the transaction
         return "Transaction No: " + transactionNo + ", Date: " + dateTime + ", Total: " + total;

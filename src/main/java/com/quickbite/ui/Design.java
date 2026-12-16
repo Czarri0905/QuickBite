@@ -13,6 +13,8 @@ import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
+import com.quickbite.config.AppConfig;
+
 /** Shared colors, typography, image loading, and mobile-style UI components. */
 public class Design {
 
@@ -428,11 +430,53 @@ public class Design {
         g2.dispose();
     }
 
+    /** Reusable - qty + stepper pill component. */
+    public static JPanel createQuantityStepper(int qty, Runnable onDecrement, Runnable onIncrement) {
+        JPanel stepper = new JPanel(new FlowLayout(FlowLayout.CENTER, 4, 0));
+        stepper.setOpaque(false);
+
+        JButton minus = createPillButton("-");
+        minus.setBorder(new EmptyBorder(4, 10, 4, 10));
+        minus.addActionListener(e -> onDecrement.run());
+
+        JLabel qtyLabel = createLabel(String.valueOf(qty), Font.BOLD, 14, NAVY);
+        qtyLabel.setPreferredSize(new Dimension(22, 26));
+
+        JButton plus = createPillButton("+");
+        plus.setBorder(new EmptyBorder(4, 10, 4, 10));
+        plus.addActionListener(e -> onIncrement.run());
+
+        stepper.add(minus);
+        stepper.add(qtyLabel);
+        stepper.add(plus);
+        return stepper;
+    }
+
+    /** Builds a horizontal row of selectable filter/option chips from a list of labels. */
+    public static JPanel createChipGroup(java.util.List<String> labels, String activeLabel,
+            java.util.function.Consumer<String> onSelect) {
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+        bar.setOpaque(false);
+        for (String label : labels) {
+            JButton chip = createChipButton(label, label.equals(activeLabel));
+            chip.addActionListener(e -> {
+                for (Component c : bar.getComponents()) {
+                    if (c instanceof JButton b) {
+                        setChipActive(b, b.getText().equals(label));
+                    }
+                }
+                onSelect.accept(label);
+            });
+            bar.add(chip);
+        }
+        return bar;
+    }
+
     public static String formatPrice(double price) {
-        return String.format("PHP %,.2f", price);
+        return String.format("%s %,.2f", AppConfig.CURRENCY_CODE, price);
     }
 
     public static String formatPrice(BigDecimal price) {
-        return String.format("PHP %,.2f", price);
+        return String.format("%s %,.2f", AppConfig.CURRENCY_CODE, price);
     }
 }

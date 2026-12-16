@@ -12,24 +12,29 @@ public class EWalletPayment extends Payment {
         this.balance = balance; //for class demonstration only
     }
 
-    public EWalletPayment (String provider, String referenceNo) {
-        this.provider = provider;
-        this.referenceNo = referenceNo;
+    public EWalletPayment(String provider, String referenceNo) {
+        this(provider, referenceNo, Double.MAX_VALUE);
+    }
+
+    public String getProvider() {
+        return provider;
+    }
+
+    public String getReferenceNo() {
+        return referenceNo;
     }
 
     @Override
     public boolean process(double amount) {
-
-        if(provider == null || referenceNo == null) {
+        if (provider == null || referenceNo == null) {
             return false;
         }
-        boolean providerAccepted = (provider.equals("Gcash") || 
-            provider.equals("Maya") 
-            || provider.equals("GrabPay"))
-             ? true : false;
-        boolean referenceProvider = ! referenceNo.trim().isEmpty();
-    
-        return providerAccepted && referenceProvider && balance >= amount; // Return true if payment is successful, false otherwise
+        boolean providerAccepted = provider.equalsIgnoreCase("Gcash")
+                || provider.equalsIgnoreCase("Maya")
+                || provider.equalsIgnoreCase("GrabPay");
+        boolean referenceProvided = !referenceNo.trim().isEmpty();
+
+        return providerAccepted && referenceProvided && balance >= amount;
     }
     @Override
     public String getReceiptLine(double amount) {

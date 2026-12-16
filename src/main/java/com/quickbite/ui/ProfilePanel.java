@@ -1,34 +1,47 @@
 package com.quickbite.ui;
 
 import java.awt.*;
+import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
+import com.quickbite.model.MenuItem;
+import com.quickbite.model.enums.OrderStatus;
+import com.quickbite.report.SalesReport;
 import com.quickbite.ui.MobileApp.ReceiptRecord;
 
-/** Mobile Profile & Order History screen. */
+/** Mobile Profile, Live Sales Summary, and Order Tracking / History screen. */
 class ProfilePanel extends JPanel {
 
     private final MobileApp app;
     private final JLabel nameLabel = Design.createLeftLabel("Guest", Font.BOLD, 18, Design.NAVY);
     private final JLabel emailLabel = Design.createLeftLabel("guest@quickbite.app", Font.PLAIN, 12, Design.MUTED);
     private final JLabel avatarLabel = Design.createLabel("G", Font.BOLD, 22, Color.WHITE);
+    private final JLabel salesSummaryLabel = Design.createLeftLabel("0 orders • PHP 0.00", Font.BOLD, 13, Design.NAVY);
+    private final JLabel bestSellerLabel = Design.createLeftLabel("Top dish: —", Font.PLAIN, 12, Design.MUTED);
     private final JPanel historyList = new JPanel();
 
     ProfilePanel(MobileApp app) {
         this.app = app;
-        setLayout(new BorderLayout(0, 14));
+        setLayout(new BorderLayout(0, 12));
         setBackground(Design.BACKGROUND);
         setBorder(new EmptyBorder(18, 18, 16, 18));
 
-        add(buildProfileCard(), BorderLayout.NORTH);
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+        top.add(buildProfileCard());
+        top.add(Box.createVerticalStrut(10));
+        top.add(buildSalesSummaryCard());
+
+        add(top, BorderLayout.NORTH);
         add(buildHistorySection(), BorderLayout.CENTER);
         add(buildSignOutFooter(), BorderLayout.SOUTH);
     }
 
     private JPanel buildProfileCard() {
         JPanel card = Design.createRoundedCard(new BorderLayout(14, 0), 20);
-        card.setBorder(new EmptyBorder(16, 16, 20, 16));
+        card.setBorder(new EmptyBorder(14, 16, 18, 16));
 
         JPanel avatar = new JPanel(new BorderLayout()) {
             @Override
@@ -55,11 +68,29 @@ class ProfilePanel extends JPanel {
         return card;
     }
 
+    private JPanel buildSalesSummaryCard() {
+        JPanel card = Design.createRoundedCard(new BorderLayout(8, 0), 18);
+        card.setBorder(new EmptyBorder(12, 16, 14, 16));
+
+        JPanel left = new JPanel();
+        left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
+        left.setOpaque(false);
+        left.add(Design.createLeftLabel("SESSION REPORT", Font.BOLD, 10, Design.ORANGE));
+        left.add(Box.createVerticalStrut(3));
+        left.add(salesSummaryLabel);
+        left.add(Box.createVerticalStrut(2));
+        left.add(bestSellerLabel);
+
+        card.add(left, BorderLayout.CENTER);
+        return card;
+    }
+
     private JPanel buildHistorySection() {
         JPanel section = new JPanel(new BorderLayout(0, 10));
         section.setOpaque(false);
 
-        section.add(Design.createLeftLabel("Recent Orders", Font.BOLD, 16, Design.NAVY), BorderLayout.NORTH);
+        section.add(Design.createLeftLabel("Recent Orders & Kitchen Status", Font.BOLD, 16, Design.NAVY),
+                BorderLayout.NORTH);
 
         historyList.setLayout(new BoxLayout(historyList, BoxLayout.Y_AXIS));
         historyList.setOpaque(false);
@@ -90,6 +121,19 @@ class ProfilePanel extends JPanel {
         emailLabel.setText(app.getUserEmail());
         avatarLabel.setText(name.isEmpty() ? "G" : name.substring(0, 1).toUpperCase());
 
+        SalesReport report = app.getSalesReport();
+        report.generateDailySales();
+        int txnCount = report.getTransactionCount();
+        salesSummaryLabel.setText(txnCount + (txnCount == 1 ? " order • " : " orders • ")
+                + Design.formatPrice(report.getTotalSales()));
+        List<MenuItem> bestSellers = report.getBestSellers();
+        if (bestSellers.isEmpty()) {
+            bestSellerLabel.setText("Top dish: —");
+        } else {
+            MenuItem top = bestSellers.get(0);
+            bestSellerLabel.setText("Top dish: " + top.getName() + " (" + report.getUnitsSold(top) + " sold)");
+        }
+
         historyList.removeAll();
         if (app.getOrderHistory().isEmpty()) {
             JLabel empty = Design.createLabel("No orders placed yet in this session.",
@@ -98,28 +142,64 @@ class ProfilePanel extends JPanel {
             historyList.add(empty);
         } else {
             for (ReceiptRecord rec : app.getOrderHistory()) {
-                JPanel row = Design.createRoundedCard(new BorderLayout(10, 0), 16);
-                row.setBorder(new EmptyBorder(12, 14, 16, 14));
-                row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 74));
-
-                JPanel left = new JPanel();
-                left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
-                left.setOpaque(false);
-                left.add(Design.createLeftLabel("Order #" + rec.orderNo + " • " + rec.orderType,
-                        Font.BOLD, 14, Design.NAVY));
-                left.add(Box.createVerticalStrut(3));
-                left.add(Design.createLeftLabel(rec.itemCount + " items • " + rec.paymentMethod,
-                        Font.PLAIN, 11, Design.MUTED));
-
-                JLabel total = Design.createLabel(Design.formatPrice(rec.total), Font.BOLD, 14, Design.ORANGE);
-
-                row.add(left, BorderLayout.CENTER);
-                row.add(total, BorderLayout.EAST);
-                historyList.add(row);
+                historyList.add(buildOrderRow(rec));
                 historyList.add(Box.createVerticalStrut(8));
             }
         }
         historyList.revalidate();
         historyList.repaint();
+    }
+
+    private JPanel buildOrderRow(ReceiptRecord rec) {
+        JPanel row = Design.createRoundedCard(new BorderLayout(10, 0), 16);
+        row.setBorder(new EmptyBorder(10, 14, 14, 12));
+        row.setMaximumSize(new Dimension(Integer.MAX_VALUE, 90));
+
+        JPanel left = new JPanel();
+        left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
+        left.setOpaque(false);
+
+        String tableInfo = rec.tableNo != null ? " • T" + rec.tableNo : "";
+        left.add(Design.createLeftLabel("Order #" + rec.orderNo + " • " + rec.orderType + tableInfo,
+                Font.BOLD, 14, Design.NAVY));
+        left.add(Box.createVerticalStrut(2));
+        left.add(Design.createLeftLabel(rec.itemCount + " items • " + rec.paymentMethod,
+                Font.PLAIN, 11, Design.MUTED));
+        left.add(Box.createVerticalStrut(3));
+
+        OrderStatus status = rec.order.getStatus();
+        Color statusColor = status == OrderStatus.COMPLETED || status == OrderStatus.READY
+                ? Design.SUCCESS
+                : Design.ORANGE;
+        left.add(Design.createLeftLabel("Status: " + status.name() + " • " + Design.formatPrice(rec.total),
+                Font.BOLD, 12, statusColor));
+
+        JPanel right = new JPanel(new GridBagLayout());
+        right.setOpaque(false);
+        if (status != OrderStatus.COMPLETED) {
+            JButton nextBtn = Design.createPillButton(nextActionLabel(status));
+            nextBtn.setBorder(new EmptyBorder(5, 10, 5, 10));
+            nextBtn.setFont(Design.font(Font.BOLD, 11));
+            nextBtn.addActionListener(e -> {
+                app.advanceOrderStatus(rec.order);
+                refresh();
+            });
+            right.add(nextBtn);
+        } else {
+            right.add(Design.createLabel("✓ Done", Font.BOLD, 12, Design.SUCCESS));
+        }
+
+        row.add(left, BorderLayout.CENTER);
+        row.add(right, BorderLayout.EAST);
+        return row;
+    }
+
+    private String nextActionLabel(OrderStatus status) {
+        return switch (status) {
+            case PENDING -> "Prepare";
+            case PREPARING -> "Mark Ready";
+            case READY -> "Complete";
+            case COMPLETED -> "Done";
+        };
     }
 }

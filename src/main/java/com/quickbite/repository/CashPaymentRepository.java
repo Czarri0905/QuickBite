@@ -10,23 +10,22 @@ import java.sql.Connection;
 
 public class CashPaymentRepository {
 
-    private static final String BASE_STRING = "SELECT  payment_id, amount_tendered, " +
+    private static final String BASE_STRING = "SELECT payment_id, amount_tendered, " +
             "change_given FROM cash_payment ";
 
-    public void save(int paymentId, CashPayment cashPayment, Connection conn, double amountDue) throws SQLException {
+    public void save(int paymentId, CashPayment cashPayment, Connection conn, double amount) throws SQLException {
         String sql = "INSERT INTO cash_payment VALUES(?,?,?)";
 
         try (PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setInt(1, paymentId);
             pst.setDouble(2, cashPayment.getAmountTendered());
-            pst.setBigDecimal(3, cashPayment.getChange(amountDue));
+            pst.setBigDecimal(3, cashPayment.getChange(amount));
             pst.executeLargeUpdate();
         }
     }
 
     public Payment findByPaymentId(int paymentId) throws SQLException {
-        String sql = "SELECT payment_id, amount_tendered, change_given " +
-                "FROM cash_payment WHERE payment_id = ?";
+        String sql = BASE_STRING + "WHERE payment_id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setInt(1, paymentId);

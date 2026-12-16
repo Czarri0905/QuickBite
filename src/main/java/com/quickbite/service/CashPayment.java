@@ -1,6 +1,5 @@
 package com.quickbite.service;
 import java.math.BigDecimal;
-
 import com.quickbite.model.Order;
 
 public class CashPayment extends Payment {

@@ -51,7 +51,6 @@ public class PaymentRepository {
                 int paymentId;
 
                 try (PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                    conn.setAutoCommit(false);
 
                     String paymentType = "";
 
@@ -79,12 +78,9 @@ public class PaymentRepository {
                 }
 
                 if (payment instanceof CashPayment cash) {
-                    double changeGiven = cash.getAmountTendered() - payment.getAmount();
                     cashPayments.save(paymentId, cash, conn, payment.getAmount());
-                }
-
-                else if (payment instanceof EWalletPayment eWallet) {
-                    // Implement logic using EWalletPaymentRepository here
+                } else if (payment instanceof EWalletPayment eWallet) {
+                    eWalletPayments.save(paymentId, eWallet, conn);
                 }
 
                 conn.commit();
