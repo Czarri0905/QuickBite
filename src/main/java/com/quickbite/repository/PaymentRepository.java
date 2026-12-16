@@ -80,7 +80,7 @@ public class PaymentRepository {
 
                 if (payment instanceof CashPayment cash) {
                     double changeGiven = cash.getAmountTendered() - payment.getAmount();
-                    cashPayments.save(orderNo, cash, conn, changeGiven);
+                    cashPayments.save(paymentId, cash, conn, payment.getAmount());
                 }
 
                 else if (payment instanceof EWalletPayment eWallet) {

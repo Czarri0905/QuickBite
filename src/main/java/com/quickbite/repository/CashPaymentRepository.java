@@ -11,15 +11,15 @@ import java.sql.Connection;
 public class CashPaymentRepository {
 
     private static final String BASE_STRING = "SELECT  payment_id, amount_tendered, " +
-            "change given FROM cash_payment ";
+            "change_given FROM cash_payment ";
 
-    public void save(int paymentId, CashPayment cashPayment, Connection conn, double amount) throws SQLException {
+    public void save(int paymentId, CashPayment cashPayment, Connection conn, double amountDue) throws SQLException {
         String sql = "INSERT INTO cash_payment VALUES(?,?,?)";
 
         try (PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setInt(1, paymentId);
-            pst.setDouble(2, cashPayment.getAmount());
-            pst.setBigDecimal(3, cashPayment.getChange(amount));
+            pst.setDouble(2, cashPayment.getAmountTendered());
+            pst.setBigDecimal(3, cashPayment.getChange(amountDue));
             pst.executeLargeUpdate();
         }
     }
