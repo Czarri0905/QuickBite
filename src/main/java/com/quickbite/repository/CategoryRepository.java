@@ -1,0 +1,63 @@
+package com.quickbite.repository;
+
+import java.sql.SQLException;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Connection;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+
+public class CategoryRepository {
+
+    private static final String BASE_STRING = "SELECT category_id, NAME FROM category ";
+
+    public int save(String categoryName) throws SQLException {
+        String sql = "INSERT INTO category(NAME) VALUES(?)";
+        int categoryId = 0;
+
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            pst.setString(1, categoryName);
+
+            if(pst.executeUpdate() != 1)
+                throw new SQLException("No category inserted");
+
+            try (ResultSet key = pst.getGeneratedKeys()) {
+                if (!key.next())
+                    throw new SQLException("No category ID was generated.");
+                categoryId = key.getInt("category_id");
+            }
+        }
+        return categoryId;
+    }
+
+    public String findById(int categoryId) throws SQLException {
+        String sql = BASE_STRING + "WHERE category_id = ?";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, categoryId);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next())
+                    return rs.getString("NAME");
+            }
+        }
+        throw new SQLException("No record found matching category ID: " + categoryId);
+    }
+
+    public List<String> findAll() throws SQLException {
+        String sql = BASE_STRING;
+        List<String> categoryList = new ArrayList<>();
+
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql);
+                ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                categoryList.add(rs.getString("NAME"));
+            }
+            return categoryList;
+        }
+    }
+}

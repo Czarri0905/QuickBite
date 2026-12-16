@@ -1,8 +1,5 @@
 package com.quickbite.repository;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import com.quickbite.service.CashPayment;
 import com.quickbite.service.EWalletPayment;
 import com.quickbite.service.Payment;
