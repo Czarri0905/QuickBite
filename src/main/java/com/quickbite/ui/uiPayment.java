@@ -240,11 +240,11 @@ public class uiPayment extends JPanel {
                 return;
             }
             CashPayment cash = new CashPayment(tendered);
-            if (!cash.process(order)) {
+            if (!cash.process(total)) {
                 payErrorLabel.setText("Cash must be at least " + Design.formatPrice(total));
                 return;
             }
-            methodSummary = String.format("Cash (Change: %s)", Design.formatPrice(cash.getChange(order)));
+            methodSummary = String.format("Cash (Change: %s)", Design.formatPrice(cash.getChange(total)));
         } else {
             String provider = (String) providerCombo.getSelectedItem();
             String ref = referenceField.getText().trim();
@@ -253,7 +253,7 @@ public class uiPayment extends JPanel {
                 return;
             }
             EWalletPayment wallet = new EWalletPayment(provider, ref, total + 1000.0);
-            if (!wallet.process(order)) {
+            if (!wallet.process(total)) {
                 payErrorLabel.setText("E-Wallet payment validation failed.");
                 return;
             }

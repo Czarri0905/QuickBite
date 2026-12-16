@@ -6,6 +6,7 @@ import java.awt.event.FocusEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
 import javax.imageio.ImageIO;
@@ -428,6 +429,10 @@ public class Design {
     }
 
     public static String formatPrice(double price) {
+        return String.format("PHP %,.2f", price);
+    }
+
+    public static String formatPrice(BigDecimal price) {
         return String.format("PHP %,.2f", price);
     }
 }
