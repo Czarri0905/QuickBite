@@ -20,13 +20,15 @@ public class CategoryRepository {
                 PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             pst.setString(1, categoryName);
 
-            if(pst.executeUpdate() != 1)
+            if (pst.executeUpdate() != 1)
                 throw new SQLException("No category inserted");
 
             try (ResultSet key = pst.getGeneratedKeys()) {
-                if (!key.next())
-                    throw new SQLException("No category ID was generated.");
-                categoryId = key.getInt("category_id");
+                if (key.next()) {
+                    categoryId = key.getInt(1);
+                } else {
+                    throw new SQLException("Category was inserted, but no generated ID was returned.");
+                }
             }
         }
         return categoryId;

@@ -18,6 +18,10 @@ public class DiningTable {
         this.status = TableStatus.AVAILABLE;
     }
 
+    public void setStatus(TableStatus status) {
+        this.status = status;
+    }
+
     public void reserve() {
         status = TableStatus.RESERVED;
         setExpectedFreeTime(LocalDateTime.now().plusMinutes(40));

@@ -1,5 +1,6 @@
 package com.quickbite.model;
 public class AddOn {
+	private int addOnId;
 	private String name;
 	private double price;
 
@@ -11,6 +12,14 @@ public class AddOn {
 		this.price = price;
 	}
 
+	public void setId(int id) {
+		addOnId = id;
+	}
+
+	public int getId() {
+		return addOnId;
+	}
+	
 	public String getName() {
 		return name;
 	}
