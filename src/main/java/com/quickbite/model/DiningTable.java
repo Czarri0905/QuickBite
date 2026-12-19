@@ -10,12 +10,14 @@ public class DiningTable {
     private int capacity;
     private TableStatus status;
     private LocalDateTime expectedFreeTime;
+    private boolean isActive;
 
     public DiningTable(int tableNo, int capacity) {
         this.tableNo = tableNo;
         this.capacity = capacity;
         this.expectedFreeTime = null;
         this.status = TableStatus.AVAILABLE;
+        isActive = true;
     }
 
     public void setStatus(TableStatus status) {
@@ -59,5 +61,13 @@ public class DiningTable {
 
     public TableStatus getStatus() {
         return status;
+    }
+
+    public void setActive(boolean isActive) {
+        this.isActive = isActive;
+    }
+
+    public boolean getActive() {
+        return isActive;
     }
 }
