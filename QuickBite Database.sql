@@ -218,6 +218,7 @@ DROP TABLE IF EXISTS `orders`;
 
 CREATE TABLE `orders` (
   `order_no` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
   `order_type` varchar(10) NOT NULL,
   `STATUS` varchar(10) NOT NULL DEFAULT 'PENDING',
   `table_no` int DEFAULT NULL,
@@ -225,7 +226,9 @@ CREATE TABLE `orders` (
   PRIMARY KEY (`order_no`),
   KEY `table_no` (`table_no`),
   KEY `idx_orders_status` (`STATUS`,`created_at`),
+  KEY `user_id` (`user_id`),
   CONSTRAINT `orders_ibfk_1` FOREIGN KEY (`table_no`) REFERENCES `dining_table` (`table_no`),
+  CONSTRAINT `orders_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`) ON DELETE RESTRICT,
   CONSTRAINT `orders_chk_1` CHECK ((`order_type` in (_utf8mb4'Dine In',_utf8mb4'Take Out'))),
   CONSTRAINT `orders_chk_2` CHECK ((`STATUS` in (_utf8mb4'PENDING',_utf8mb4'PREPARING',_utf8mb4'READY',_utf8mb4'COMPLETED'))),
   CONSTRAINT `orders_chk_3` CHECK (((`order_type` = _utf8mb4'Dine In') or (`table_no` is null)))
@@ -233,13 +236,13 @@ CREATE TABLE `orders` (
 
 /*Data for the table `orders` */
 
-insert  into `orders`(`order_no`,`order_type`,`STATUS`,`table_no`,`created_at`) values 
-(1001,'Dine In','COMPLETED',2,'2026-11-20 11:30:00'),
-(1002,'Take Out','READY',NULL,'2026-11-20 12:05:00'),
-(1003,'Dine In','PENDING',4,'2026-11-20 12:10:00'),
-(1004,'Take Out','PENDING',NULL,'2026-11-20 12:20:00'),
-(1005,'Dine In','PENDING',5,'2026-12-16 10:22:24'),
-(1006,'Dine In','PENDING',5,'2026-12-18 20:41:46');
+insert  into `orders`(`order_no`,`user_id`,`order_type`,`STATUS`,`table_no`,`created_at`) values 
+(1001,1,'Dine In','COMPLETED',2,'2026-11-20 11:30:00'),
+(1002,1,'Take Out','READY',NULL,'2026-11-20 12:05:00'),
+(1003,1,'Dine In','PENDING',4,'2026-11-20 12:10:00'),
+(1004,1,'Take Out','PENDING',NULL,'2026-11-20 12:20:00'),
+(1005,1,'Dine In','PENDING',5,'2026-12-16 10:22:24'),
+(1006,1,'Dine In','PENDING',5,'2026-12-18 20:41:46');
 
 /*Table structure for table `payment` */
 
@@ -247,25 +250,53 @@ DROP TABLE IF EXISTS `payment`;
 
 CREATE TABLE `payment` (
   `payment_id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
   `order_no` int NOT NULL,
   `payment_type` varchar(10) NOT NULL,
   `amount` decimal(10,2) NOT NULL,
   `paid_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`payment_id`),
   UNIQUE KEY `order_no` (`order_no`),
+  KEY `user_id` (`user_id`),
   CONSTRAINT `payment_ibfk_1` FOREIGN KEY (`order_no`) REFERENCES `orders` (`order_no`),
-  CONSTRAINT `payment_chk_1` CHECK ((`payment_type` in (_utf8mb3'CASH',_utf8mb3'EWALLET'))),
+  CONSTRAINT `payment_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`user_id`),
+  CONSTRAINT `payment_chk_1` CHECK ((`payment_type` in (_utf8mb4'CASH',_utf8mb4'EWALLET'))),
   CONSTRAINT `payment_chk_2` CHECK ((`amount` > 0))
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `payment` */
 
-insert  into `payment`(`payment_id`,`order_no`,`payment_type`,`amount`,`paid_at`) values 
-(1,1001,'CASH',327.00,'2026-11-20 11:32:00'),
-(2,1002,'EWALLET',346.00,'2026-11-20 12:06:00'),
-(3,1003,'CASH',227.00,'2026-11-20 12:11:00'),
-(4,1005,'CASH',188.00,'2026-12-16 10:22:24'),
-(5,1006,'EWALLET',276.00,'2026-12-18 20:41:46');
+insert  into `payment`(`payment_id`,`user_id`,`order_no`,`payment_type`,`amount`,`paid_at`) values 
+(1,1,1001,'CASH',327.00,'2026-11-20 11:32:00'),
+(2,1,1002,'EWALLET',346.00,'2026-11-20 12:06:00'),
+(3,1,1003,'CASH',227.00,'2026-11-20 12:11:00'),
+(4,1,1005,'CASH',188.00,'2026-12-16 10:22:24'),
+(5,1,1006,'EWALLET',276.00,'2026-12-18 20:41:46');
+
+/*Table structure for table `staff` */
+
+DROP TABLE IF EXISTS `staff`;
+
+CREATE TABLE `staff` (
+  `staff_id` int NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(100) NOT NULL,
+  `username` varchar(50) NOT NULL,
+  `password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `active` tinyint(1) NOT NULL DEFAULT '1',
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `role` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'CASHIER',
+  PRIMARY KEY (`staff_id`),
+  UNIQUE KEY `username` (`username`),
+  CONSTRAINT `staff_chk_1 CHECK` CHECK ((`role` in (_utf8mb4'ADMIN',_utf8mb4'CASHIER',_utf8mb4'KITCHEN'))),
+  CONSTRAINT `taff_chk_2 CHECK` CHECK ((`active` in (0,1)))
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+/*Data for the table `staff` */
+
+insert  into `staff`(`staff_id`,`full_name`,`username`,`password`,`active`,`created_at`,`role`) values 
+(1,'Admin','admin','admin1234',1,'2026-12-20 13:59:57','ADMIN'),
+(2,'Cashier','cashier','cashier1234',1,'2026-12-20 14:03:21','CASHIER'),
+(3,'Kitchen','kitchen','kitchen1234',1,'2026-12-20 14:03:00','KITCHEN');
 
 /*Table structure for table `transaction_record` */
 
@@ -288,6 +319,27 @@ insert  into `transaction_record`(`transaction_no`,`order_no`,`date_time`,`total
 ('TXN1001',1001,'2026-11-20 11:32:00',327.00),
 ('TXN1002',1002,'2026-11-20 12:06:00',346.00),
 ('TXN1003',1003,'2026-11-20 12:11:00',227.00);
+
+/*Table structure for table `users` */
+
+DROP TABLE IF EXISTS `users`;
+
+CREATE TABLE `users` (
+  `user_id` int NOT NULL AUTO_INCREMENT,
+  `full_name` varchar(100) NOT NULL,
+  `username` varchar(50) NOT NULL,
+  `email` varchar(100) NOT NULL,
+  `password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`user_id`),
+  UNIQUE KEY `username` (`username`),
+  UNIQUE KEY `email` (`email`)
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+/*Data for the table `users` */
+
+insert  into `users`(`user_id`,`full_name`,`username`,`email`,`password`,`created_at`) values 
+(1,'Cedji','demo','demo@quickbite.app','demo1234','2026-12-20 14:04:27');
 
 /* Trigger structure for table `cash_payment` */
 

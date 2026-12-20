@@ -15,7 +15,7 @@ public class PaymentRepository {
     private final CashPaymentRepository cashPayments = new CashPaymentRepository();
     private final EWalletPaymentRepository eWalletPayments = new EWalletPaymentRepository();
 
-    private static final String BASE_STRING = "SELECT p.payment_id AS payment_id, p.amount AS amount, p.paid_at AS paid_at, p.payment_type AS payment_type, "
+    private static final String BASE_STRING = "SELECT p.payment_id AS payment_id, p.user_id AS user_id, p.amount AS amount, p.paid_at AS paid_at, p.payment_type AS payment_type, "
             +
             "c.amount_tendered AS amount_tendered, c.change_given AS change_given, " +
             "e.provider AS provider, e.reference_no AS reference_no " +
@@ -39,7 +39,12 @@ public class PaymentRepository {
     }
 
     public int saveForOrder(int orderNo, Payment payment) throws SQLException {
-        String sql = "INSERT INTO payment(order_no, payment_type, amount) VALUES(?,?,?)";
+        int userId = findOrderUserId(orderNo);
+        return saveForOrder(orderNo, userId, payment);
+    }
+
+    public int saveForOrder(int orderNo, int userId, Payment payment) throws SQLException {
+        String sql = "INSERT INTO payment(user_id, order_no, payment_type, amount) VALUES(?,?,?,?)";
 
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
@@ -59,9 +64,10 @@ public class PaymentRepository {
                         throw new IllegalArgumentException(
                                 "Unsupported payment type: " + payment.getClass().getName());
 
-                    pst.setInt(1, orderNo);
-                    pst.setString(2, paymentType);
-                    pst.setDouble(3, payment.getAmount());
+                    pst.setInt(1, userId);
+                    pst.setInt(2, orderNo);
+                    pst.setString(3, paymentType);
+                    pst.setDouble(4, payment.getAmount());
 
                     if (pst.executeUpdate() != 1) {
                         throw new SQLException("Payment row was not inserted.");
@@ -108,5 +114,19 @@ public class PaymentRepository {
             }
         }
         return null;
+    }
+
+    private int findOrderUserId(int orderNo) throws SQLException {
+        String sql = "SELECT user_id FROM orders WHERE order_no = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, orderNo);
+            try (ResultSet rs = pst.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("user_id");
+                }
+            }
+        }
+        throw new SQLException("Order not found for order number: " + orderNo);
     }
 }

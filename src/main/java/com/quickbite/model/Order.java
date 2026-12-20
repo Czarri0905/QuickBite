@@ -1,4 +1,5 @@
 package com.quickbite.model;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -6,6 +7,7 @@ import com.quickbite.model.enums.OrderStatus;
 
 public class Order {
     private int orderNo;
+    private int userId;
     private String orderType;
     private List<OrderItem> items = new ArrayList<>();
     private OrderStatus status;
@@ -71,10 +73,9 @@ public class Order {
      */
     public TransactionRecord checkout() {
         return new TransactionRecord(
-            "TXN" + orderNo, // Generate a transaction number based on the order number
-            new java.sql.Date(System.currentTimeMillis()), // Current date and time
-            computeTotal() // Total amount for the order
-        );
+            "TXN" + orderNo,
+            new Timestamp(System.currentTimeMillis()),
+            computeTotal());
     }
 
     public List<OrderItem> getItems() {
@@ -87,6 +88,14 @@ public class Order {
 
     public int getOrderNo() {
         return orderNo;
+    }
+
+    public int getUserId() {
+        return userId;
+    }
+
+    public void setUserId(int userId) {
+        this.userId = userId;
     }
 
     public String getOrderType() {

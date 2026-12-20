@@ -66,7 +66,7 @@ public class MenuItemRepository {
 
     public MenuItem findById(int itemId) {
 
-        String query = BASE_SELECT + "WHERE m.item_id = ?;";
+        String query = BASE_SELECT + "WHERE m.item_id = ? AND m.available = 1;";
 
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(query)) {
@@ -85,7 +85,7 @@ public class MenuItemRepository {
     }
 
     public List<MenuItem> findByCategory(String category) {
-        String query = BASE_SELECT + "WHERE c.NAME = ?;";
+        String query = BASE_SELECT + "WHERE c.NAME = ? AND m.available = 1;";
 
         List<MenuItem> itemsByCategory = new ArrayList<>();
 

@@ -18,6 +18,7 @@ import com.quickbite.model.DiningTable;
 public class OrderRepository {
 
     private static final String BASE_STRING = "SELECT o.order_no AS order_no, " +
+            "o.user_id AS user_id, " +
             "o.order_type AS order_type, " +
             "o.STATUS AS order_status, " +
             "dt.table_no AS table_no, " +
@@ -28,6 +29,7 @@ public class OrderRepository {
 
     private Order mapRow(ResultSet rs) throws SQLException {
         Order newOrder = new Order(rs.getInt("order_no"), rs.getString("order_type"));
+        newOrder.setUserId(rs.getInt("user_id"));
         newOrder.setStatus(OrderStatus.valueOf(rs.getString("order_status")));
 
         Integer tableNo = rs.getObject("table_no", Integer.class);
@@ -105,17 +107,35 @@ public class OrderRepository {
         return ordersByTable;
     }
 
+    public List<Order> findByUserId(int userId) {
+        String sql = BASE_STRING + "WHERE o.user_id = ? ORDER BY o.created_at DESC, o.order_no DESC";
+        List<Order> ordersByUser = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, userId);
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    ordersByUser.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return ordersByUser;
+    }
+
     public Order save(Order order) throws SQLException {
-        String sql = "INSERT INTO orders (order_type, status, table_no) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO orders (user_id, order_type, status, table_no) VALUES (?, ?, ?, ?)";
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            pst.setString(1, order.getOrderType());
-            pst.setString(2, order.getStatus().name());
+            pst.setInt(1, order.getUserId());
+            pst.setString(2, order.getOrderType());
+            pst.setString(3, order.getStatus().name());
 
             if (order.getTable() == null)
-                pst.setNull(3, Types.INTEGER);
+                pst.setNull(4, Types.INTEGER);
             else
-                pst.setInt(3, order.getTable().getTableNo());
+                pst.setInt(4, order.getTable().getTableNo());
 
             if (pst.executeUpdate() != 1)
                 throw new SQLException("Creating order failed, no rows affected.");

@@ -1,12 +1,12 @@
 package com.quickbite.model;
-import java.sql.Date;
+import java.sql.Timestamp;
 
 public class TransactionRecord {
     private String transactionNo;
-    private Date dateTime;
+    private Timestamp dateTime;
     private double total;
 
-    public TransactionRecord(String transactionNo, Date dateTime, double total) {
+    public TransactionRecord(String transactionNo, Timestamp dateTime, double total) {
         this.transactionNo = transactionNo;
         this.dateTime = dateTime;
         this.total = total;
@@ -16,7 +16,7 @@ public class TransactionRecord {
         return transactionNo;
     }
 
-    public Date getDateTime() {
+    public Timestamp getDateTime() {
         return dateTime;
     }
 

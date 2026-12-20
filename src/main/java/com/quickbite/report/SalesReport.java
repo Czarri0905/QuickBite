@@ -1,5 +1,7 @@
 package com.quickbite.report;
 
+import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -10,15 +12,17 @@ import com.quickbite.model.MenuItem;
 import com.quickbite.model.Order;
 import com.quickbite.model.OrderItem;
 import com.quickbite.model.TransactionRecord;
+import com.quickbite.repository.SalesReportRepository;
 
-/**
- * Aggregates completed transactions and order items to produce daily sales summaries
- * and best-seller rankings.
- */
 public class SalesReport {
+
+    public record DailySales(LocalDate saleDate, int transactions, double totalSales) {}
+
+    public record BestSeller(String itemName, int unitsSold) {}
 
     private final Collection<TransactionRecord> transaction;
     private final Map<MenuItem, Integer> unitsSoldByItem = new LinkedHashMap<>();
+    private final SalesReportRepository repository = new SalesReportRepository();
     private double totalSales = 0.0;
 
     public SalesReport() {
@@ -76,4 +80,13 @@ public class SalesReport {
     public int getUnitsSold(MenuItem item) {
         return unitsSoldByItem.getOrDefault(item, 0);
     }
+
+    public List<DailySales> fetchDailySales() throws SQLException {
+        return repository.findDailySales();
+    }
+
+    public List<BestSeller> fetchBestSellers() throws SQLException {
+        return repository.findBestSellers();
+    }
 }
+
