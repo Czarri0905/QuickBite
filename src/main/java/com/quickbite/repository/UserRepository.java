@@ -149,10 +149,16 @@ public class UserRepository {
      */
     public User authenticate(String usernameOrEmail, String plainPassword) throws SQLException {
         User user = findByUsernameOrEmail(usernameOrEmail);
-        if (user == null) {
+        if (user == null || plainPassword == null) {
             return null;
         }
-        if (PasswordHasher.verify(plainPassword, user.getPassword())) {
+        String stored = user.getPassword();
+        if (PasswordHasher.isHashed(stored)) {
+            return PasswordHasher.verify(plainPassword, stored) ? user : null;
+        }
+        if (stored != null && stored.equals(plainPassword)) {
+            user.setPassword(plainPassword);
+            update(user);
             return user;
         }
         return null;

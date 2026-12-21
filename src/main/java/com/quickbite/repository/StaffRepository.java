@@ -122,13 +122,19 @@ public class StaffRepository {
         return staffList;
     }
 
-    /** Authenticates an active staff member using PBKDF2 password verification. */
+    /** Authenticates an active staff member using PBKDF2 password verification (with legacy plaintext migration). */
     public Staff authenticate(String username, String plainPassword) throws SQLException {
         Staff staff = findByUsername(username);
-        if (staff == null || !staff.isActive()) {
+        if (staff == null || !staff.isActive() || plainPassword == null) {
             return null;
         }
-        if (PasswordHasher.verify(plainPassword, staff.getPassword())) {
+        String stored = staff.getPassword();
+        if (PasswordHasher.isHashed(stored)) {
+            return PasswordHasher.verify(plainPassword, stored) ? staff : null;
+        }
+        if (stored != null && stored.equals(plainPassword)) {
+            staff.setPassword(plainPassword);
+            update(staff);
             return staff;
         }
         return null;
