@@ -1,65 +1,94 @@
 package com.quickbite.ui;
+
 import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicScrollBarUI;
 import com.quickbite.config.AppConfig;
 
-/** Shared colors, typography, image loading, and mobile-style UI components. */
+/** Shared colors, typography, image loading, vector icons, and animated mobile-style UI components. */
 public class Design {
 
     // Color Palette
     public static final Color NAVY = new Color(25, 39, 58);
-    public static final Color NAVY_HOVER = new Color(40, 60, 88);
+    public static final Color NAVY_HOVER = new Color(39, 59, 86);
+    public static final Color NAVY_SOFT = new Color(237, 241, 247);
     public static final Color ORANGE = new Color(242, 118, 46);
     public static final Color ORANGE_HOVER = new Color(252, 138, 70);
+    public static final Color ORANGE_PRESSED = new Color(216, 98, 30);
     public static final Color ORANGE_SOFT = new Color(255, 241, 232);
     public static final Color BACKGROUND = new Color(246, 247, 251);
     public static final Color SURFACE = Color.WHITE;
+    public static final Color SURFACE_ALT = new Color(250, 251, 253);
     public static final Color MUTED = new Color(110, 122, 138);
     public static final Color LINE = new Color(226, 231, 238);
+    public static final Color LINE_STRONG = new Color(203, 211, 222);
     public static final Color SUCCESS = new Color(34, 160, 107);
     public static final Color SUCCESS_SOFT = new Color(230, 248, 239);
     public static final Color DANGER = new Color(220, 68, 68);
+    public static final Color DANGER_SOFT = new Color(254, 236, 236);
     public static final Color PILL_HOVER = new Color(236, 240, 246);
-    public static final Color CARD_SHADOW = new Color(15, 23, 42, 14);
-    public static final Color PAINT_CARD_SHADOW = new Color(0, 0, 0, 20);
-    public static final Color WHITE_SOFT = new Color(255, 255, 255, 220);
-    public static final Color WHITE_GLOW = new Color(255, 255, 255, 45);
+    public static final Color CARD_SHADOW = new Color(15, 23, 42, 12);
+    public static final Color CARD_SHADOW_DEEP = new Color(15, 23, 42, 20);
+    public static final Color PAINT_CARD_SHADOW = new Color(15, 23, 42, 26);
+    public static final Color WHITE_SOFT = new Color(255, 255, 255, 225);
+    public static final Color WHITE_GLOW = new Color(255, 255, 255, 48);
 
-    private static final int CARD_SHADOW_SIZE = 4;
-    private static final int SMALL_RADIUS = 16;
+    private static final int CARD_SHADOW_SIZE = 5;
+    private static final int SMALL_RADIUS = 14;
     private static final int MEDIUM_RADIUS = 18;
     private static final int LARGE_RADIUS = 22;
     private static final int PILL_BUTTON_HEIGHT = 48;
     private static final int CARD_HEIGHT = 108;
-    private static final int COMBO_BOX_WIDTH = 120;
-    private static final int COMBO_BOX_HEIGHT = 36;
+    private static final int COMBO_BOX_WIDTH = 128;
+    private static final int COMBO_BOX_HEIGHT = 38;
     private static final int THUMB_FALLBACK_FONT_DIVISOR = 2;
-    private static final String THUMB_FALLBACK_TEXT = "🍽";
+    private static final String THUMB_FALLBACK_TEXT = "\uD83C\uDF7D";
     private static final Map<String, ImageIcon> IMAGE_CACHE = new HashMap<>();
+    private static final String RESOLVED_FONT_FAMILY = resolveFontFamily();
 
     private Design() {
     }
 
+    private static String resolveFontFamily() {
+        try {
+            Set<String> available = new HashSet<>(Arrays.asList(
+                    GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()));
+            for (String candidate : new String[] { "Segoe UI", "Inter", "SF Pro Text", AppConfig.FONT_FAMILY }) {
+                if (available.contains(candidate)) {
+                    return candidate;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return AppConfig.FONT_FAMILY;
+    }
+
     public static Font font(int style, int size) {
-        return new Font(AppConfig.FONT_FAMILY, style, size);
+        return new Font(RESOLVED_FONT_FAMILY, style, size);
     }
 
     public static Graphics2D smooth(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB);
+        g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         return g2;
     }
@@ -80,20 +109,46 @@ public class Design {
         return label;
     }
 
+    /** Pill badge label for tags like "Popular", "Dine In", or order statuses. */
+    public static JLabel createBadge(String text, Color bg, Color fg) {
+        JLabel badge = new JLabel(text, SwingConstants.CENTER) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = smooth(g);
+                g2.setColor(bg);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        badge.setOpaque(false);
+        badge.setFont(font(Font.BOLD, 10));
+        badge.setForeground(fg);
+        badge.setBorder(new EmptyBorder(3, 9, 3, 9));
+        return badge;
+    }
+
     public static JComponent createLogo(int size) {
         JComponent logo = new JComponent() {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
+                int arc = Math.round(size * 0.36f);
+                g2.setColor(new Color(242, 118, 46, 36));
+                g2.fillRoundRect(1, 3, size - 2, size - 2, arc, arc);
+
                 GradientPaint gp = new GradientPaint(0, 0, ORANGE_HOVER, size, size, ORANGE);
                 g2.setPaint(gp);
-                g2.fillRoundRect(0, 0, size, size, size / 2, size / 2);
+                g2.fillRoundRect(0, 0, size, size - 2, arc, arc);
+
+                g2.setColor(new Color(255, 255, 255, 45));
+                g2.drawRoundRect(0, 0, size - 1, size - 3, arc, arc);
 
                 g2.setColor(Color.WHITE);
-                g2.setFont(font(Font.BOLD, size / 2));
+                g2.setFont(font(Font.BOLD, Math.round(size * 0.52f)));
                 FontMetrics fm = g2.getFontMetrics();
                 int x = (size - fm.stringWidth("Q")) / 2;
-                int y = (size - fm.getHeight()) / 2 + fm.getAscent();
+                int y = (size - 2 - fm.getHeight()) / 2 + fm.getAscent();
                 g2.drawString("Q", x, y);
                 g2.dispose();
             }
@@ -110,19 +165,91 @@ public class Design {
         return createLogo(64);
     }
 
-    /** Modern rounded primary button. */
+    /** Modern rounded primary button with animated hover/press transitions and focus ring. */
     public static JButton createPrimaryButton(String text, Color bg, Color hover) {
         JButton btn = new JButton(text) {
+            private float hoverProgress = 0f;
+            private float pressProgress = 0f;
+
+            {
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        if (isEnabled()) {
+                            Motion.animate(this, Motion.DURATION_FAST, p -> {
+                                hoverProgress = (float) p;
+                                repaint();
+                            }, null);
+                        }
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            hoverProgress = (float) (1.0 - p);
+                            repaint();
+                        }, null);
+                    }
+
+                    @Override
+                    public void mousePressed(MouseEvent e) {
+                        if (isEnabled()) {
+                            pressProgress = 1f;
+                            repaint();
+                        }
+                    }
+
+                    @Override
+                    public void mouseReleased(MouseEvent e) {
+                        pressProgress = 0f;
+                        repaint();
+                    }
+                });
+                addFocusListener(new FocusAdapter() {
+                    @Override
+                    public void focusGained(FocusEvent e) { repaint(); }
+
+                    @Override
+                    public void focusLost(FocusEvent e) { repaint(); }
+                });
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
                 int w = getWidth();
                 int h = getHeight();
-                Color c = !isEnabled() ? LINE
-                        : getModel().isPressed() ? bg.darker()
-                        : getModel().isRollover() ? hover : bg;
+
+                double scale = 1.0 - (0.022 * pressProgress);
+                if (scale < 0.999) {
+                    g2.translate(w / 2.0, h / 2.0);
+                    g2.scale(scale, scale);
+                    g2.translate(-w / 2.0, -h / 2.0);
+                }
+
+                Color c;
+                if (!isEnabled()) {
+                    c = LINE;
+                } else if (getModel().isPressed()) {
+                    c = bg.darker();
+                } else {
+                    c = Motion.lerpColor(bg, hover, hoverProgress);
+                }
+
+                if (isEnabled() && !getModel().isPressed()) {
+                    g2.setColor(new Color(15, 23, 42, 18));
+                    g2.fillRoundRect(1, 2, w - 2, h - 2, LARGE_RADIUS, LARGE_RADIUS);
+                }
+
                 g2.setColor(c);
-                g2.fillRoundRect(0, 0, w, h, LARGE_RADIUS, LARGE_RADIUS);
+                g2.fillRoundRect(0, 0, w, h - 1, LARGE_RADIUS, LARGE_RADIUS);
+
+                if (hasFocus()) {
+                    g2.setColor(Motion.withAlpha(Color.WHITE, 180));
+                    g2.setStroke(new BasicStroke(1.5f));
+                    g2.drawRoundRect(2, 2, w - 5, h - 6, LARGE_RADIUS - 2, LARGE_RADIUS - 2);
+                }
+
                 g2.dispose();
                 super.paintComponent(g);
             }
@@ -135,17 +262,54 @@ public class Design {
         return btn;
     }
 
-    /** Modern rounded secondary / outline pill button. */
+    /** Modern rounded secondary / outline pill button with smooth hover transition. */
     public static JButton createPillButton(String text) {
         JButton pill = new JButton(text) {
+            private float hoverProgress = 0f;
+
+            {
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        if (isEnabled()) {
+                            Motion.animate(this, Motion.DURATION_FAST, p -> {
+                                hoverProgress = (float) p;
+                                repaint();
+                            }, null);
+                        }
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            hoverProgress = (float) (1.0 - p);
+                            repaint();
+                        }, null);
+                    }
+                });
+                addFocusListener(new FocusAdapter() {
+                    @Override
+                    public void focusGained(FocusEvent e) { repaint(); }
+
+                    @Override
+                    public void focusLost(FocusEvent e) { repaint(); }
+                });
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
                 int w = getWidth() - 1;
                 int h = getHeight() - 1;
-                g2.setColor(getModel().isRollover() ? PILL_HOVER : SURFACE);
+
+                Color bg = getModel().isPressed()
+                        ? LINE
+                        : Motion.lerpColor(SURFACE, PILL_HOVER, hoverProgress);
+                g2.setColor(bg);
                 g2.fillRoundRect(0, 0, w, h, h, h);
-                g2.setColor(hasFocus() ? ORANGE : LINE);
+
+                Color borderColor = hasFocus() ? ORANGE : Motion.lerpColor(LINE, LINE_STRONG, hoverProgress);
+                g2.setColor(borderColor);
                 g2.setStroke(new BasicStroke(hasFocus() ? 1.8f : 1f));
                 g2.drawRoundRect(0, 0, w, h, h, h);
                 g2.dispose();
@@ -159,20 +323,60 @@ public class Design {
         return pill;
     }
 
-    /** Filter chip / category pill button with active state. */
+    /** Filter chip / category pill button with animated active & hover state. */
     public static JButton createChipButton(String text, boolean active) {
         JButton chip = new JButton(text) {
+            private float activeProgress = active ? 1f : 0f;
+            private float hoverProgress = 0f;
+            private final Object hoverKey = new Object();
+            private final Object activeKey = new Object();
+
+            {
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        Motion.animate(hoverKey, Motion.DURATION_FAST, p -> {
+                            hoverProgress = (float) p;
+                            repaint();
+                        }, null);
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        Motion.animate(hoverKey, Motion.DURATION_FAST, p -> {
+                            hoverProgress = (float) (1.0 - p);
+                            repaint();
+                        }, null);
+                    }
+                });
+                addPropertyChangeListener("active", evt -> {
+                    boolean target = Boolean.TRUE.equals(evt.getNewValue());
+                    float start = activeProgress;
+                    float end = target ? 1f : 0f;
+                    if (Math.abs(start - end) > 0.01f) {
+                        Motion.animate(activeKey, Motion.DURATION_FAST, p -> {
+                            activeProgress = (float) (start + (end - start) * p);
+                            setForeground(Motion.lerpColor(NAVY, Color.WHITE, activeProgress));
+                            repaint();
+                        }, null);
+                    }
+                });
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
                 int w = getWidth() - 1;
                 int h = getHeight() - 1;
-                boolean isSelected = Boolean.TRUE.equals(getClientProperty("active"));
-                Color fill = isSelected ? ORANGE : (getModel().isRollover() ? ORANGE_SOFT : SURFACE);
+
+                Color inactiveBg = Motion.lerpColor(SURFACE, ORANGE_SOFT, hoverProgress);
+                Color fill = Motion.lerpColor(inactiveBg, ORANGE, activeProgress);
                 g2.setColor(fill);
                 g2.fillRoundRect(0, 0, w, h, h, h);
-                if (!isSelected) {
-                    g2.setColor(LINE);
+
+                if (activeProgress < 0.99f) {
+                    Color borderColor = Motion.lerpColor(LINE, ORANGE, activeProgress);
+                    g2.setColor(borderColor);
                     g2.drawRoundRect(0, 0, w, h, h, h);
                 }
                 g2.dispose();
@@ -193,12 +397,47 @@ public class Design {
         chip.repaint();
     }
 
-    /** Large tactile card button used for Dine In / Take Out and primary actions. */
+    /** Large tactile card button used for Dine In / Take Out with smooth hover & arrow nudge. */
     public static JButton createCardButton(String title, String detail, Color normalColor, Color hoverColor) {
         JButton card = new JButton(title) {
+            private float hoverProgress = 0f;
+            private float pressProgress = 0f;
+
+            {
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        Motion.animate(this, Motion.DURATION_NORMAL, p -> {
+                            hoverProgress = (float) p;
+                            repaint();
+                        }, null);
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        Motion.animate(this, Motion.DURATION_NORMAL, p -> {
+                            hoverProgress = (float) (1.0 - p);
+                            repaint();
+                        }, null);
+                    }
+
+                    @Override
+                    public void mousePressed(MouseEvent e) {
+                        pressProgress = 1f;
+                        repaint();
+                    }
+
+                    @Override
+                    public void mouseReleased(MouseEvent e) {
+                        pressProgress = 0f;
+                        repaint();
+                    }
+                });
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
-                paintCard(g, this, detail, normalColor, hoverColor);
+                paintCard(g, this, detail, normalColor, hoverColor, hoverProgress, pressProgress);
             }
         };
         removeDefaultLook(card);
@@ -208,7 +447,7 @@ public class Design {
         return card;
     }
 
-    /** Rounded white surface card panel with subtle shadow. */
+    /** Rounded white surface card panel with layered soft shadow. */
     public static JPanel createRoundedCard(LayoutManager layout, int radius) {
         JPanel panel = new JPanel(layout) {
             @Override
@@ -218,6 +457,8 @@ public class Design {
                 int h = getHeight();
                 g2.setColor(CARD_SHADOW);
                 g2.fillRoundRect(1, 3, w - 2, h - 3, radius, radius);
+                g2.setColor(CARD_SHADOW_DEEP);
+                g2.fillRoundRect(2, 4, w - 4, h - 5, radius, radius);
                 g2.setColor(SURFACE);
                 g2.fillRoundRect(0, 0, w - 1, h - 4, radius, radius);
                 g2.setColor(LINE);
@@ -229,9 +470,76 @@ public class Design {
         return panel;
     }
 
-    /** Styled rounded text field with placeholder text. */
+    /** Interactive rounded card with smooth hover border & subtle tint highlight. */
+    public static JPanel createInteractiveCard(LayoutManager layout, int radius) {
+        JPanel panel = new JPanel(layout) {
+            private float hoverProgress = 0f;
+
+            {
+                addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            hoverProgress = (float) p;
+                            repaint();
+                        }, null);
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            hoverProgress = (float) (1.0 - p);
+                            repaint();
+                        }, null);
+                    }
+                });
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = smooth(g);
+                int w = getWidth();
+                int h = getHeight();
+                g2.setColor(CARD_SHADOW);
+                g2.fillRoundRect(1, 3, w - 2, h - 3, radius, radius);
+                g2.setColor(CARD_SHADOW_DEEP);
+                g2.fillRoundRect(2, 4, w - 4, h - 5, radius, radius);
+                g2.setColor(Motion.lerpColor(SURFACE, SURFACE_ALT, hoverProgress));
+                g2.fillRoundRect(0, 0, w - 1, h - 4, radius, radius);
+                g2.setColor(Motion.lerpColor(LINE, ORANGE_HOVER, hoverProgress * 0.65f));
+                g2.drawRoundRect(0, 0, w - 1, h - 4, radius, radius);
+                g2.dispose();
+            }
+        };
+        panel.setOpaque(false);
+        return panel;
+    }
+
+    /** Styled rounded text field with placeholder text and animated focus ring. */
     public static JTextField createTextField(String placeholder) {
         JTextField field = new JTextField() {
+            private float focusProgress = 0f;
+
+            {
+                addFocusListener(new FocusAdapter() {
+                    @Override
+                    public void focusGained(FocusEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            focusProgress = (float) p;
+                            repaint();
+                        }, null);
+                    }
+
+                    @Override
+                    public void focusLost(FocusEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            focusProgress = (float) (1.0 - p);
+                            repaint();
+                        }, null);
+                    }
+                });
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
@@ -245,7 +553,7 @@ public class Design {
                     pg.setFont(getFont());
                     FontMetrics fm = pg.getFontMetrics();
                     int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-                    pg.drawString(placeholder, 14, y);
+                    pg.drawString(placeholder, getInsets().left, y);
                     pg.dispose();
                 }
             }
@@ -253,8 +561,13 @@ public class Design {
             @Override
             protected void paintBorder(Graphics g) {
                 Graphics2D g2 = smooth(g);
-                g2.setColor(isFocusOwner() ? ORANGE : LINE);
-                g2.setStroke(new BasicStroke(isFocusOwner() ? 1.8f : 1f));
+                if (focusProgress > 0.05f) {
+                    g2.setColor(Motion.withAlpha(ORANGE, Math.round(35 * focusProgress)));
+                    g2.setStroke(new BasicStroke(3.2f));
+                    g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, SMALL_RADIUS, SMALL_RADIUS);
+                }
+                g2.setColor(Motion.lerpColor(LINE, ORANGE, focusProgress));
+                g2.setStroke(new BasicStroke(1.0f + 0.8f * focusProgress));
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, SMALL_RADIUS, SMALL_RADIUS);
                 g2.dispose();
             }
@@ -266,19 +579,34 @@ public class Design {
         field.setBorder(new EmptyBorder(10, 14, 10, 14));
         field.setPreferredSize(new Dimension(200, 44));
         field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        field.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent e) { field.repaint(); }
-
-            @Override
-            public void focusLost(FocusEvent e) { field.repaint(); }
-        });
         return field;
     }
 
-    /** Styled rounded password field with placeholder text. */
+    /** Styled rounded password field with placeholder text and animated focus ring. */
     public static JPasswordField createPasswordField(String placeholder) {
         JPasswordField field = new JPasswordField() {
+            private float focusProgress = 0f;
+
+            {
+                addFocusListener(new FocusAdapter() {
+                    @Override
+                    public void focusGained(FocusEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            focusProgress = (float) p;
+                            repaint();
+                        }, null);
+                    }
+
+                    @Override
+                    public void focusLost(FocusEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            focusProgress = (float) (1.0 - p);
+                            repaint();
+                        }, null);
+                    }
+                });
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
@@ -292,7 +620,7 @@ public class Design {
                     pg.setFont(getFont());
                     FontMetrics fm = pg.getFontMetrics();
                     int y = (getHeight() - fm.getHeight()) / 2 + fm.getAscent();
-                    pg.drawString(placeholder, 14, y);
+                    pg.drawString(placeholder, getInsets().left, y);
                     pg.dispose();
                 }
             }
@@ -300,8 +628,13 @@ public class Design {
             @Override
             protected void paintBorder(Graphics g) {
                 Graphics2D g2 = smooth(g);
-                g2.setColor(isFocusOwner() ? ORANGE : LINE);
-                g2.setStroke(new BasicStroke(isFocusOwner() ? 1.8f : 1f));
+                if (focusProgress > 0.05f) {
+                    g2.setColor(Motion.withAlpha(ORANGE, Math.round(35 * focusProgress)));
+                    g2.setStroke(new BasicStroke(3.2f));
+                    g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, SMALL_RADIUS, SMALL_RADIUS);
+                }
+                g2.setColor(Motion.lerpColor(LINE, ORANGE, focusProgress));
+                g2.setStroke(new BasicStroke(1.0f + 0.8f * focusProgress));
                 g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, SMALL_RADIUS, SMALL_RADIUS);
                 g2.dispose();
             }
@@ -313,40 +646,153 @@ public class Design {
         field.setBorder(new EmptyBorder(10, 14, 10, 14));
         field.setPreferredSize(new Dimension(200, 44));
         field.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
-        field.addFocusListener(new FocusAdapter() {
-            @Override
-            public void focusGained(FocusEvent e) { field.repaint(); }
-
-            @Override
-            public void focusLost(FocusEvent e) { field.repaint(); }
-        });
         return field;
     }
 
     public static JComboBox<String> createComboBox(String... items) {
         JComboBox<String> box = new JComboBox<>(items);
-        box.setFont(font(Font.PLAIN, 13));
+        box.setFont(font(Font.BOLD, 13));
         box.setBackground(SURFACE);
         box.setForeground(NAVY);
         box.setPreferredSize(new Dimension(COMBO_BOX_WIDTH, COMBO_BOX_HEIGHT));
+        box.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        box.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index,
+                    boolean isSelected, boolean cellHasFocus) {
+                JLabel lbl = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                lbl.setFont(font(isSelected ? Font.BOLD : Font.PLAIN, 13));
+                lbl.setBorder(new EmptyBorder(6, 10, 6, 10));
+                if (isSelected) {
+                    lbl.setBackground(ORANGE_SOFT);
+                    lbl.setForeground(ORANGE);
+                } else {
+                    lbl.setBackground(SURFACE);
+                    lbl.setForeground(NAVY);
+                }
+                return lbl;
+            }
+        });
         return box;
     }
 
-    /** Loads and caches a rounded thumbnail from the project images/ directory. */
+    /** Custom-drawn rounded checkbox for add-ons and settings. */
+    public static JCheckBox createCheckBox(String text, boolean selected) {
+        JCheckBox cb = new JCheckBox(text, selected);
+        cb.setOpaque(false);
+        cb.setFont(font(Font.PLAIN, 13));
+        cb.setForeground(NAVY);
+        cb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        cb.setFocusPainted(false);
+        cb.setIconTextGap(10);
+        cb.setIcon(new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = smooth(g);
+                boolean isSel = ((AbstractButton) c).isSelected();
+                g2.setColor(isSel ? ORANGE : SURFACE);
+                g2.fillRoundRect(x, y, 18, 18, 6, 6);
+                g2.setColor(isSel ? ORANGE : LINE_STRONG);
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.drawRoundRect(x, y, 18, 18, 6, 6);
+                if (isSel) {
+                    g2.setColor(Color.WHITE);
+                    g2.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g2.drawLine(x + 4, y + 9, x + 8, y + 13);
+                    g2.drawLine(x + 8, y + 13, x + 14, y + 5);
+                }
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() { return 19; }
+
+            @Override
+            public int getIconHeight() { return 19; }
+        });
+        return cb;
+    }
+
+    /** Applies a sleek modern rounded scrollbar style to any JScrollPane. */
+    public static void styleScrollPane(JScrollPane scroll) {
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        scroll.getVerticalScrollBar().setOpaque(false);
+        scroll.getVerticalScrollBar().setPreferredSize(new Dimension(6, 0));
+        scroll.getVerticalScrollBar().setUI(new BasicScrollBarUI() {
+            @Override
+            protected void configureScrollBarColors() {
+                thumbColor = new Color(165, 176, 192, 130);
+                trackColor = new Color(0, 0, 0, 0);
+            }
+
+            @Override
+            protected JButton createDecreaseButton(int orientation) {
+                return zeroButton();
+            }
+
+            @Override
+            protected JButton createIncreaseButton(int orientation) {
+                return zeroButton();
+            }
+
+            private JButton zeroButton() {
+                JButton b = new JButton();
+                b.setPreferredSize(new Dimension(0, 0));
+                b.setMinimumSize(new Dimension(0, 0));
+                b.setMaximumSize(new Dimension(0, 0));
+                return b;
+            }
+
+            @Override
+            protected void paintTrack(Graphics g, JComponent c, Rectangle trackBounds) {
+                // Transparent track
+            }
+
+            @Override
+            protected void paintThumb(Graphics g, JComponent c, Rectangle thumbBounds) {
+                if (thumbBounds.isEmpty() || !scrollbar.isEnabled()) {
+                    return;
+                }
+                Graphics2D g2 = smooth(g);
+                g2.setColor(isDragging || isThumbRollover() ? MUTED : thumbColor);
+                g2.fillRoundRect(thumbBounds.x + 1, thumbBounds.y + 2,
+                        Math.max(4, thumbBounds.width - 2), Math.max(20, thumbBounds.height - 4), 6, 6);
+                g2.dispose();
+            }
+        });
+    }
+
+    /** Loads and caches a crisp rounded thumbnail from the project images/ directory. */
     public static JLabel createFoodThumbnail(String imageFileName, int size) {
-        JLabel thumb = new JLabel();
+        ImageIcon icon = loadRoundedIcon(imageFileName, size);
+        JLabel thumb = new JLabel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (getIcon() != null) {
+                    super.paintComponent(g);
+                    return;
+                }
+                Graphics2D g2 = smooth(g);
+                g2.setColor(ORANGE_SOFT);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), MEDIUM_RADIUS, MEDIUM_RADIUS);
+                g2.setColor(ORANGE);
+                g2.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                int cx = getWidth() / 2;
+                int cy = getHeight() / 2;
+                int r = Math.max(10, size / 4);
+                g2.drawOval(cx - r, cy - r, r * 2, r * 2);
+                g2.drawOval(cx - r / 2, cy - r / 2, r, r);
+                g2.dispose();
+            }
+        };
         thumb.setPreferredSize(new Dimension(size, size));
         thumb.setMinimumSize(new Dimension(size, size));
         thumb.setMaximumSize(new Dimension(size, size));
-        ImageIcon icon = loadRoundedIcon(imageFileName, size);
         if (icon != null) {
             thumb.setIcon(icon);
-        } else {
-            thumb.setHorizontalAlignment(SwingConstants.CENTER);
-            thumb.setText(THUMB_FALLBACK_TEXT);
-            thumb.setFont(font(Font.PLAIN, size / THUMB_FALLBACK_FONT_DIVISOR));
-            thumb.setOpaque(true);
-            thumb.setBackground(ORANGE_SOFT);
         }
         return thumb;
     }
@@ -364,6 +810,9 @@ public class Design {
             file = new File(System.getProperty("user.dir"), AppConfig.IMAGE_DIRECTORY + File.separator + fileName);
         }
         if (!file.exists()) {
+            file = new File(".." + File.separator + AppConfig.IMAGE_DIRECTORY, fileName);
+        }
+        if (!file.exists()) {
             return null;
         }
         try {
@@ -374,13 +823,19 @@ public class Design {
             BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g2 = out.createGraphics();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
             g2.setClip(new RoundRectangle2D.Float(0, 0, size, size, MEDIUM_RADIUS, MEDIUM_RADIUS));
 
             int minDim = Math.min(src.getWidth(), src.getHeight());
             int sx = (src.getWidth() - minDim) / 2;
             int sy = (src.getHeight() - minDim) / 2;
             g2.drawImage(src, 0, 0, size, size, sx, sy, sx + minDim, sy + minDim, null);
+
+            g2.setClip(null);
+            g2.setColor(new Color(0, 0, 0, 18));
+            g2.setStroke(new BasicStroke(1f));
+            g2.drawRoundRect(0, 0, size - 1, size - 1, MEDIUM_RADIUS, MEDIUM_RADIUS);
             g2.dispose();
 
             ImageIcon icon = new ImageIcon(out);
@@ -400,18 +855,31 @@ public class Design {
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
-    private static void paintCard(Graphics g, JButton card, String detail, Color normalColor, Color hoverColor) {
+    private static void paintCard(Graphics g, JButton card, String detail, Color normalColor, Color hoverColor,
+            float hoverProgress, float pressProgress) {
         Graphics2D g2 = smooth(g);
         int width = card.getWidth();
         int height = card.getHeight() - CARD_SHADOW_SIZE;
 
+        double scale = 1.0 - (0.018 * pressProgress);
+        if (scale < 0.999) {
+            g2.translate(width / 2.0, height / 2.0);
+            g2.scale(scale, scale);
+            g2.translate(-width / 2.0, -height / 2.0);
+        }
+
         g2.setColor(PAINT_CARD_SHADOW);
         g2.fillRoundRect(2, CARD_SHADOW_SIZE, width - 4, height, LARGE_RADIUS, LARGE_RADIUS);
 
-        Color color = card.getModel().isPressed() ? normalColor.darker()
-                : card.getModel().isRollover() ? hoverColor : normalColor;
+        Color color = card.getModel().isPressed()
+                ? normalColor.darker()
+                : Motion.lerpColor(normalColor, hoverColor, hoverProgress);
         g2.setColor(color);
         g2.fillRoundRect(0, 0, width, height, LARGE_RADIUS, LARGE_RADIUS);
+
+        // Subtle top sheen
+        g2.setColor(new Color(255, 255, 255, 24));
+        g2.drawRoundRect(0, 0, width - 1, height - 1, LARGE_RADIUS, LARGE_RADIUS);
 
         Font titleFont = font(Font.BOLD, 21);
         Font detailFont = font(Font.PLAIN, 13);
@@ -429,7 +897,8 @@ public class Design {
         g2.drawString(detail, 22, top + tm.getHeight() + 4 + dm.getAscent());
 
         int d = 38;
-        int ax = width - 22 - d;
+        int nudge = Math.round(hoverProgress * 3.5f);
+        int ax = width - 22 - d + nudge;
         int ay = (height - d) / 2;
         g2.setColor(WHITE_GLOW);
         g2.fillOval(ax, ay, d, d);
@@ -483,6 +952,80 @@ public class Design {
             bar.add(chip);
         }
         return bar;
+    }
+
+    // Crisp Vector Icons for Navigation & UI
+
+    public static void drawNavIcon(Graphics2D g2, String screenKey, int cx, int cy, Color color) {
+        g2.setColor(color);
+        g2.setStroke(new BasicStroke(1.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        switch (screenKey) {
+            case MobileApp.SCREEN_HOME -> {
+                int[] xs = { cx - 8, cx, cx + 8 };
+                int[] ys = { cy - 1, cy - 8, cy - 1 };
+                g2.drawPolyline(xs, ys, 3);
+                g2.drawRoundRect(cx - 6, cy - 1, 12, 9, 2, 2);
+            }
+            case MobileApp.SCREEN_MENU -> {
+                g2.drawLine(cx - 7, cy - 5, cx + 7, cy - 5);
+                g2.drawLine(cx - 7, cy, cx + 7, cy);
+                g2.drawLine(cx - 7, cy + 5, cx + 4, cy + 5);
+            }
+            case MobileApp.SCREEN_CART -> {
+                g2.drawLine(cx - 9, cy - 6, cx - 6, cy - 6);
+                g2.drawLine(cx - 6, cy - 6, cx - 3, cy + 4);
+                g2.drawLine(cx - 3, cy + 4, cx + 7, cy + 4);
+                g2.drawLine(cx + 7, cy + 4, cx + 9, cy - 3);
+                g2.drawLine(cx - 5, cy - 3, cx + 9, cy - 3);
+                g2.fillOval(cx - 4, cy + 6, 3, 3);
+                g2.fillOval(cx + 4, cy + 6, 3, 3);
+            }
+            case MobileApp.SCREEN_PROFILE -> {
+                g2.drawOval(cx - 4, cy - 8, 8, 8);
+                g2.drawArc(cx - 7, cy + 1, 14, 10, 0, 180);
+            }
+            default -> {
+            }
+        }
+    }
+
+    public static void drawSearchIcon(Graphics2D g2, int cx, int cy, Color color) {
+        g2.setColor(color);
+        g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.drawOval(cx - 6, cy - 6, 10, 10);
+        g2.drawLine(cx + 2, cy + 2, cx + 6, cy + 6);
+    }
+
+    public static Icon createChevronDownIcon(Color color) {
+        return new Icon() {
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = smooth(g);
+                g2.setColor(color);
+                g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g2.drawLine(x + 2, y + 4, x + 6, y + 8);
+                g2.drawLine(x + 6, y + 8, x + 10, y + 4);
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() { return 12; }
+
+            @Override
+            public int getIconHeight() { return 12; }
+        };
+    }
+
+    public static void drawEmptyCartIcon(Graphics2D g2, int cx, int cy, Color color) {
+        g2.setColor(color);
+        g2.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g2.drawLine(cx - 16, cy - 11, cx - 11, cy - 11);
+        g2.drawLine(cx - 11, cy - 11, cx - 5, cy + 7);
+        g2.drawLine(cx - 5, cy + 7, cx + 13, cy + 7);
+        g2.drawLine(cx + 13, cy + 7, cx + 17, cy - 6);
+        g2.drawLine(cx - 9, cy - 6, cx + 17, cy - 6);
+        g2.fillOval(cx - 7, cy + 11, 5, 5);
+        g2.fillOval(cx + 8, cy + 11, 5, 5);
     }
 
     public static String formatPrice(double price) {

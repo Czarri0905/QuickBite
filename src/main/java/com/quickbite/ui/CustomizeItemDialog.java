@@ -32,8 +32,9 @@ class CustomizeItemDialog extends JDialog {
         setLocationRelativeTo(owner);
         setResizable(false);
 
-        JPanel root = new JPanel(new BorderLayout(0, 12));
+        Motion.TransitionPanel root = new Motion.TransitionPanel(new BorderLayout(0, 12));
         root.setBackground(Design.BACKGROUND);
+        root.setOpaque(true);
         root.setBorder(new EmptyBorder(16, 16, 16, 16));
 
         root.add(buildHeader(description, imageFile), BorderLayout.NORTH);
@@ -42,6 +43,7 @@ class CustomizeItemDialog extends JDialog {
 
         setContentPane(root);
         updateTotalButton();
+        root.triggerTransition();
     }
 
     private JPanel buildHeader(String description, String imageFile) {
@@ -102,10 +104,8 @@ class CustomizeItemDialog extends JDialog {
         addOnsCard.setBorder(new EmptyBorder(10, 12, 14, 12));
         addOnsCard.setAlignmentX(Component.LEFT_ALIGNMENT);
         for (AddOn addOn : AppConfig.DEFAULT_ADD_ONS) {
-            JCheckBox cb = new JCheckBox(addOn.getName() + "  (+" + Design.formatPrice(addOn.getPrice()) + ")");
-            cb.setOpaque(false);
-            cb.setFont(Design.font(Font.PLAIN, 13));
-            cb.setForeground(Design.NAVY);
+            JCheckBox cb = Design.createCheckBox(
+                    addOn.getName() + "  (+" + Design.formatPrice(addOn.getPrice()) + ")", false);
             cb.addActionListener(e -> updateTotalButton());
             addOnBoxes.put(addOn, cb);
             addOnsCard.add(cb);
@@ -120,10 +120,7 @@ class CustomizeItemDialog extends JDialog {
         body.add(remarksField);
 
         JScrollPane scroll = new JScrollPane(body);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        Design.styleScrollPane(scroll);
         return scroll;
     }
 

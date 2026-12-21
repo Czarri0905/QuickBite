@@ -162,10 +162,11 @@ public class StaffDashboard extends JFrame {
             }
         };
         ordersTable = new JTable(ordersModel);
-        ordersTable.setRowHeight(28);
+        styleTable(ordersTable);
         ordersTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JComboBox<OrderStatus> statusCombo = new JComboBox<>(OrderStatus.values());
+        statusCombo.setFont(Design.font(Font.BOLD, 12));
         JButton updateBtn = Design.createPrimaryButton("Update Status", Design.ORANGE, Design.ORANGE_HOVER);
         updateBtn.setPreferredSize(new Dimension(140, 34));
         updateBtn.addActionListener(e -> handleUpdateOrderStatus((OrderStatus) statusCombo.getSelectedItem()));
@@ -176,7 +177,10 @@ public class StaffDashboard extends JFrame {
         controls.add(statusCombo);
         controls.add(updateBtn);
 
-        panel.add(new JScrollPane(ordersTable), BorderLayout.CENTER);
+        JScrollPane ordersScroll = new JScrollPane(ordersTable);
+        Design.styleScrollPane(ordersScroll);
+        ordersScroll.getViewport().setBackground(Design.SURFACE);
+        panel.add(ordersScroll, BorderLayout.CENTER);
         panel.add(controls, BorderLayout.SOUTH);
         return panel;
     }
@@ -233,7 +237,7 @@ public class StaffDashboard extends JFrame {
             }
         };
         menuTable = new JTable(menuModel);
-        menuTable.setRowHeight(28);
+        styleTable(menuTable);
         menuTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 
         JButton addBtn = Design.createPrimaryButton("Add Item", Design.ORANGE, Design.ORANGE_HOVER);
@@ -252,7 +256,10 @@ public class StaffDashboard extends JFrame {
         controls.add(editBtn);
         controls.add(deleteBtn);
 
-        panel.add(new JScrollPane(menuTable), BorderLayout.CENTER);
+        JScrollPane menuScroll = new JScrollPane(menuTable);
+        Design.styleScrollPane(menuScroll);
+        menuScroll.getViewport().setBackground(Design.SURFACE);
+        panel.add(menuScroll, BorderLayout.CENTER);
         panel.add(controls, BorderLayout.SOUTH);
         return panel;
     }
@@ -415,7 +422,7 @@ public class StaffDashboard extends JFrame {
             }
         };
         JTable dailyTable = new JTable(dailySalesModel);
-        dailyTable.setRowHeight(26);
+        styleTable(dailyTable);
 
         bestSellersModel = new DefaultTableModel(
                 new Object[] { "Item Name", "Units Sold" }, 0) {
@@ -425,7 +432,7 @@ public class StaffDashboard extends JFrame {
             }
         };
         JTable bestTable = new JTable(bestSellersModel);
-        bestTable.setRowHeight(26);
+        styleTable(bestTable);
 
         JPanel tables = new JPanel(new GridLayout(1, 2, 12, 0));
         tables.setOpaque(false);
@@ -433,12 +440,18 @@ public class StaffDashboard extends JFrame {
         JPanel dailyWrap = new JPanel(new BorderLayout(0, 6));
         dailyWrap.setOpaque(false);
         dailyWrap.add(Design.createLeftLabel("Daily Sales", Font.BOLD, 14, Design.NAVY), BorderLayout.NORTH);
-        dailyWrap.add(new JScrollPane(dailyTable), BorderLayout.CENTER);
+        JScrollPane dailyScroll = new JScrollPane(dailyTable);
+        Design.styleScrollPane(dailyScroll);
+        dailyScroll.getViewport().setBackground(Design.SURFACE);
+        dailyWrap.add(dailyScroll, BorderLayout.CENTER);
 
         JPanel bestWrap = new JPanel(new BorderLayout(0, 6));
         bestWrap.setOpaque(false);
         bestWrap.add(Design.createLeftLabel("Best Sellers", Font.BOLD, 14, Design.NAVY), BorderLayout.NORTH);
-        bestWrap.add(new JScrollPane(bestTable), BorderLayout.CENTER);
+        JScrollPane bestScroll = new JScrollPane(bestTable);
+        Design.styleScrollPane(bestScroll);
+        bestScroll.getViewport().setBackground(Design.SURFACE);
+        bestWrap.add(bestScroll, BorderLayout.CENTER);
 
         tables.add(dailyWrap);
         tables.add(bestWrap);
@@ -479,6 +492,39 @@ public class StaffDashboard extends JFrame {
         loadOrders();
         loadMenuItems();
         loadSalesReports();
+    }
+
+    private void styleTable(JTable table) {
+        table.setFont(Design.font(Font.PLAIN, 13));
+        table.setForeground(Design.NAVY);
+        table.setBackground(Design.SURFACE);
+        table.setRowHeight(34);
+        table.setShowVerticalLines(false);
+        table.setGridColor(Design.LINE);
+        table.setIntercellSpacing(new Dimension(0, 1));
+        table.setSelectionBackground(Design.ORANGE_SOFT);
+        table.setSelectionForeground(Design.NAVY);
+
+        var header = table.getTableHeader();
+        header.setFont(Design.font(Font.BOLD, 12));
+        header.setBackground(Design.NAVY);
+        header.setForeground(Color.WHITE);
+        header.setPreferredSize(new Dimension(0, 36));
+        header.setReorderingAllowed(false);
+
+        table.setDefaultRenderer(Object.class, new javax.swing.table.DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable tbl, Object value, boolean isSelected,
+                    boolean hasFocus, int row, int column) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(tbl, value, isSelected, hasFocus, row, column);
+                lbl.setBorder(new EmptyBorder(0, 10, 0, 10));
+                if (!isSelected) {
+                    lbl.setBackground(row % 2 == 0 ? Design.SURFACE : Design.SURFACE_ALT);
+                    lbl.setForeground(Design.NAVY);
+                }
+                return lbl;
+            }
+        });
     }
 
     private void showError(String message) {

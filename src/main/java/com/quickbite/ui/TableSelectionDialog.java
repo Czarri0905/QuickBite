@@ -30,8 +30,9 @@ class TableSelectionDialog extends JDialog {
         setLocationRelativeTo(owner);
         setResizable(false);
 
-        JPanel root = new JPanel(new BorderLayout(0, 12));
+        Motion.TransitionPanel root = new Motion.TransitionPanel(new BorderLayout(0, 12));
         root.setBackground(Design.BACKGROUND);
+        root.setOpaque(true);
         root.setBorder(new EmptyBorder(16, 16, 16, 16));
 
         root.add(buildTopBar(), BorderLayout.NORTH);
@@ -40,6 +41,7 @@ class TableSelectionDialog extends JDialog {
 
         setContentPane(root);
         renderTables();
+        root.triggerTransition();
     }
 
     private JPanel buildTopBar() {
@@ -89,9 +91,7 @@ class TableSelectionDialog extends JDialog {
         wrapper.add(tableGrid, BorderLayout.NORTH);
 
         JScrollPane scroll = new JScrollPane(wrapper);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
+        Design.styleScrollPane(scroll);
         return scroll;
     }
 
@@ -126,23 +126,27 @@ class TableSelectionDialog extends JDialog {
 
             String statusText;
             Color statusColor;
+            Color statusBg;
             if (table.getStatus() == TableStatus.AVAILABLE) {
                 statusText = fits ? (isSelected ? "Selected" : "Available") : "Too small";
                 statusColor = fits ? Design.SUCCESS : Design.MUTED;
+                statusBg = fits ? Design.SUCCESS_SOFT : Design.NAVY_SOFT;
             } else {
                 Duration wait = tableManager.estimateTableWait(table);
                 statusText = table.getStatus().name() + (wait.toMinutes() > 0 ? " (~" + wait.toMinutes() + "m)" : "");
                 statusColor = Design.DANGER;
+                statusBg = Design.DANGER_SOFT;
             }
-            JLabel status = Design.createLeftLabel(statusText, Font.BOLD, 11, statusColor);
+            JLabel statusBadge = Design.createBadge(statusText, statusBg, statusColor);
+            statusBadge.setAlignmentX(Component.LEFT_ALIGNMENT);
 
             JPanel info = new JPanel();
             info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
             info.setOpaque(false);
             info.add(name);
             info.add(cap);
-            info.add(Box.createVerticalStrut(4));
-            info.add(status);
+            info.add(Box.createVerticalStrut(6));
+            info.add(statusBadge);
 
             card.add(info, BorderLayout.CENTER);
 

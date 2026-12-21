@@ -22,11 +22,26 @@ class MenuUI extends JPanel {
     private String selectedCategory = AppConfig.MENU_CATEGORIES.get(0);
     private String searchQuery = "";
 
-    private final JButton orderTypeBadge = Design.createPillButton(AppConfig.ORDER_TYPE_DINE_IN + " ▾");
-    private final JTextField searchField = Design.createTextField("Search dishes, drinks...");
+    private final JButton orderTypeBadge = createOrderTypeBadge();
+
+    private JButton createOrderTypeBadge() {
+        JButton badge = Design.createPillButton(AppConfig.ORDER_TYPE_DINE_IN);
+        badge.setIcon(Design.createChevronDownIcon(Design.NAVY));
+        badge.setHorizontalTextPosition(SwingConstants.LEFT);
+        badge.setIconTextGap(6);
+        return badge;
+    }
+    private final JTextField searchField = createSearchField();
+    private final JButton clearSearchBtn = new JButton("✕");
     private final JPanel menuList = new JPanel();
     private final JPanel floatingCartBar = new JPanel(new BorderLayout(10, 0));
     private final JLabel cartSummaryLabel = Design.createLeftLabel("0 items • PHP 0.00", Font.BOLD, 14, Color.WHITE);
+
+    private JTextField createSearchField() {
+        JTextField field = Design.createTextField("Search dishes, drinks...");
+        field.setBorder(new EmptyBorder(10, 38, 10, 34));
+        return field;
+    }
 
     MenuUI(MobileApp app) {
         this.app = app;
@@ -65,6 +80,30 @@ class MenuUI extends JPanel {
         headerRow.add(title, BorderLayout.WEST);
         headerRow.add(orderTypeBadge, BorderLayout.EAST);
 
+        JPanel searchRow = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintChildren(Graphics g) {
+                super.paintChildren(g);
+                Graphics2D g2 = Design.smooth(g);
+                Design.drawSearchIcon(g2, 18, getHeight() / 2, Design.MUTED);
+                g2.dispose();
+            }
+        };
+        searchRow.setOpaque(false);
+        searchRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        searchRow.add(searchField, BorderLayout.CENTER);
+
+        Design.removeDefaultLook(clearSearchBtn);
+        clearSearchBtn.setFont(Design.font(Font.BOLD, 12));
+        clearSearchBtn.setForeground(Design.MUTED);
+        clearSearchBtn.setVisible(false);
+        clearSearchBtn.setBorder(new EmptyBorder(0, 8, 0, 12));
+        clearSearchBtn.addActionListener(e -> {
+            searchField.setText("");
+            searchField.requestFocusInWindow();
+        });
+        searchRow.add(clearSearchBtn, BorderLayout.EAST);
+
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) { onSearchChanged(); }
@@ -93,7 +132,7 @@ class MenuUI extends JPanel {
 
         top.add(headerRow);
         top.add(Box.createVerticalStrut(10));
-        top.add(searchField);
+        top.add(searchRow);
         top.add(Box.createVerticalStrut(10));
         top.add(chipScroll);
         return top;
@@ -104,10 +143,7 @@ class MenuUI extends JPanel {
         menuList.setOpaque(false);
 
         JScrollPane scroll = new JScrollPane(menuList);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        Design.styleScrollPane(scroll);
         scroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         return scroll;
     }
@@ -117,8 +153,12 @@ class MenuUI extends JPanel {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = Design.smooth(g);
+                int w = getWidth();
+                int h = getHeight();
+                g2.setColor(Design.PAINT_CARD_SHADOW);
+                g2.fillRoundRect(2, 3, w - 4, h - 3, 20, 20);
                 g2.setColor(Design.NAVY);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
+                g2.fillRoundRect(0, 0, w, h - 2, 20, 20);
                 g2.dispose();
             }
         };
@@ -141,6 +181,7 @@ class MenuUI extends JPanel {
 
     private void onSearchChanged() {
         searchQuery = searchField.getText().trim().toLowerCase();
+        clearSearchBtn.setVisible(!searchQuery.isEmpty());
         renderMenuItems();
     }
 
@@ -158,7 +199,7 @@ class MenuUI extends JPanel {
                 menuList.add(bestTitle);
 
                 for (MenuItem item : bestSellers) {
-                    menuList.add(buildMenuItemCard(item, catalog));
+                    menuList.add(buildMenuItemCard(item, catalog, true));
                     menuList.add(Box.createVerticalStrut(10));
                 }
 
@@ -170,7 +211,7 @@ class MenuUI extends JPanel {
         }
 
         for (MenuItem item : filtered) {
-            menuList.add(buildMenuItemCard(item, catalog));
+            menuList.add(buildMenuItemCard(item, catalog, false));
             menuList.add(Box.createVerticalStrut(10));
         }
 
@@ -178,8 +219,9 @@ class MenuUI extends JPanel {
             String msg = searchQuery.isEmpty()
                     ? "No dishes in " + selectedCategory
                     : "No dishes match \"" + searchQuery + "\"";
-            JLabel empty = Design.createLabel(msg, Font.PLAIN, 14, Design.MUTED);
-            empty.setBorder(new EmptyBorder(40, 0, 40, 0));
+            JLabel empty = Design.createLeftLabel(msg, Font.PLAIN, 14, Design.MUTED);
+            empty.setBorder(new EmptyBorder(40, 4, 40, 4));
+            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
             menuList.add(empty);
         }
 
@@ -187,26 +229,38 @@ class MenuUI extends JPanel {
         menuList.repaint();
     }
 
-    private JPanel buildMenuItemCard(MenuItem item, MenuCatalog catalog) {
-        JPanel card = Design.createRoundedCard(new BorderLayout(12, 0), 18);
-        card.setBorder(new EmptyBorder(10, 10, 14, 12));
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 102));
+    private JPanel buildMenuItemCard(MenuItem item, MenuCatalog catalog, boolean popular) {
+        JPanel card = Design.createInteractiveCard(new BorderLayout(10, 0), 18);
+        card.setBorder(new EmptyBorder(10, 10, 14, 10));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
+        card.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         String imageFile = catalog.getImageName(item.getItemId());
         String description = catalog.getDescription(item);
 
-        JLabel thumb = Design.createFoodThumbnail(imageFile, 74);
+        JLabel thumb = Design.createFoodThumbnail(imageFile, 68);
 
         JPanel details = new JPanel();
         details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
         details.setOpaque(false);
 
-        JLabel name = Design.createLeftLabel(item.getName(), Font.BOLD, 15, Design.NAVY);
-        JLabel desc = Design.createLeftLabel(description, Font.PLAIN, 11, Design.MUTED);
-        JLabel price = Design.createLeftLabel(Design.formatPrice(item.getPrice()) + " • Tap to customize",
-                Font.BOLD, 13, Design.ORANGE);
+        JPanel nameRow = new JPanel();
+        nameRow.setLayout(new BoxLayout(nameRow, BoxLayout.X_AXIS));
+        nameRow.setOpaque(false);
+        nameRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        nameRow.add(Design.createLeftLabel(item.getName(), Font.BOLD, 14, Design.NAVY));
+        if (popular) {
+            nameRow.add(Box.createHorizontalStrut(6));
+            nameRow.add(Design.createBadge("Popular", Design.ORANGE_SOFT, Design.ORANGE));
+        }
 
-        details.add(name);
+        JLabel desc = Design.createLeftLabel(description, Font.PLAIN, 11, Design.MUTED);
+        desc.setMaximumSize(new Dimension(Integer.MAX_VALUE, 18));
+        JLabel price = Design.createLeftLabel(Design.formatPrice(item.getPrice()),
+                Font.BOLD, 13, Design.ORANGE);
+        price.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+
+        details.add(nameRow);
         details.add(Box.createVerticalStrut(2));
         details.add(desc);
         details.add(Box.createVerticalGlue());
@@ -252,7 +306,8 @@ class MenuUI extends JPanel {
         int qty = app.getQuantity(item);
         if (qty == 0) {
             JButton addBtn = Design.createPrimaryButton("+ Add", Design.ORANGE, Design.ORANGE_HOVER);
-            addBtn.setPreferredSize(new Dimension(74, 34));
+            addBtn.setPreferredSize(new Dimension(70, 32));
+            addBtn.setBorder(new EmptyBorder(0, 8, 0, 8));
             addBtn.setFont(Design.font(Font.BOLD, 12));
             addBtn.addActionListener(e -> {
                 app.incrementItem(item);
@@ -277,9 +332,9 @@ class MenuUI extends JPanel {
     private void updateOrderTypeBadge() {
         DiningTable table = app.getSelectedTable();
         if (AppConfig.ORDER_TYPE_DINE_IN.equals(app.getOrderType()) && table != null) {
-            orderTypeBadge.setText(app.getOrderType() + " • T" + table.getTableNo() + " ▾");
+            orderTypeBadge.setText(app.getOrderType() + " • T" + table.getTableNo());
         } else {
-            orderTypeBadge.setText(app.getOrderType() + " ▾");
+            orderTypeBadge.setText(app.getOrderType());
         }
     }
 

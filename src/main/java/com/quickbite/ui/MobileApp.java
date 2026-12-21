@@ -54,8 +54,13 @@ public class MobileApp extends JFrame {
             new NavTab(SCREEN_PROFILE, "Profile", "☺"));
 
     private final CardLayout cardLayout = new CardLayout();
+    private final Motion.TransitionPanel transitionWrapper = new Motion.TransitionPanel(new BorderLayout());
     private final JPanel screenContainer = new JPanel(cardLayout);
     private final JPanel bottomNav;
+    private float cartBadgeScale = 1.0f;
+    private String toastMessage = null;
+    private float toastAlpha = 0f;
+    private Timer toastHideTimer;
 
     private final Map<String, JButton> navButtons = new LinkedHashMap<>();
     private String currentScreen = SCREEN_LOGIN;
@@ -142,12 +147,14 @@ public class MobileApp extends JFrame {
         screenContainer.add(cartScreen, SCREEN_CART);
         screenContainer.add(profileScreen, SCREEN_PROFILE);
 
-        root.add(screenContainer, BorderLayout.CENTER);
+        transitionWrapper.add(screenContainer, BorderLayout.CENTER);
+        root.add(transitionWrapper, BorderLayout.CENTER);
 
         bottomNav = buildBottomNav();
         bottomNav.setVisible(false);
         root.add(bottomNav, BorderLayout.SOUTH);
 
+        setGlassPane(buildToastGlassPane());
         setContentPane(root);
         navigateTo(SCREEN_LOGIN);
     }
@@ -162,13 +169,91 @@ public class MobileApp extends JFrame {
         return manager;
     }
 
+    private JComponent buildToastGlassPane() {
+        JComponent glass = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (toastMessage == null || toastAlpha <= 0.01f) {
+                    return;
+                }
+                Graphics2D g2 = Design.smooth(g);
+                g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER,
+                        Math.max(0f, Math.min(1f, toastAlpha))));
+                g2.setFont(Design.font(Font.BOLD, 12));
+                FontMetrics fm = g2.getFontMetrics();
+                int textW = fm.stringWidth(toastMessage);
+                int pillW = Math.min(getWidth() - 48, textW + 34);
+                int pillH = 34;
+                int x = (getWidth() - pillW) / 2;
+                int y = getHeight() - (bottomNav.isVisible() ? 116 : 56);
+
+                g2.setColor(new Color(15, 23, 42, 36));
+                g2.fillRoundRect(x + 1, y + 3, pillW, pillH, pillH, pillH);
+                g2.setColor(Design.NAVY);
+                g2.fillRoundRect(x, y, pillW, pillH, pillH, pillH);
+
+                g2.setColor(Design.SUCCESS);
+                g2.fillOval(x + 12, y + (pillH - 8) / 2, 8, 8);
+
+                g2.setColor(Color.WHITE);
+                g2.drawString(toastMessage, x + 26, y + (pillH - fm.getHeight()) / 2 + fm.getAscent());
+                g2.dispose();
+            }
+        };
+        glass.setOpaque(false);
+        return glass;
+    }
+
+    /** Shows a subtle, non-blocking floating toast pill at the bottom of the window. */
+    public void showToast(String message) {
+        if (message == null || message.isBlank()) {
+            return;
+        }
+        this.toastMessage = message;
+        getGlassPane().setVisible(true);
+        if (toastHideTimer != null) {
+            toastHideTimer.stop();
+        }
+        Motion.animate("toast_fade", Motion.DURATION_FAST, p -> {
+            toastAlpha = (float) p;
+            getGlassPane().repaint();
+        }, () -> {
+            toastHideTimer = new Timer(1500, e -> Motion.animate("toast_fade", Motion.DURATION_NORMAL, p -> {
+                toastAlpha = (float) (1.0 - p);
+                getGlassPane().repaint();
+            }, () -> {
+                toastAlpha = 0f;
+                toastMessage = null;
+                getGlassPane().setVisible(false);
+            }));
+            toastHideTimer.setRepeats(false);
+            toastHideTimer.start();
+        });
+    }
+
+    /** Pulses the cart badge briefly when an item is added. */
+    public void pulseCartBadge() {
+        if (Motion.isReducedMotion()) {
+            refreshNav();
+            return;
+        }
+        Motion.animate("cart_pulse", 240, p -> {
+            double wave = Math.sin(p * Math.PI);
+            cartBadgeScale = (float) (1.0 + 0.28 * wave);
+            refreshNav();
+        }, () -> {
+            cartBadgeScale = 1.0f;
+            refreshNav();
+        });
+    }
+
     private JPanel buildBottomNav() {
-        JPanel nav = new JPanel(new GridLayout(1, NAV_TABS.size(), 0, 0));
+        JPanel nav = new JPanel(new GridLayout(1, NAV_TABS.size(), 4, 0));
         nav.setBackground(Design.SURFACE);
-        nav.setPreferredSize(new Dimension(0, 64));
+        nav.setPreferredSize(new Dimension(0, 66));
         nav.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Design.LINE),
-                new EmptyBorder(6, 8, 6, 8)));
+                new EmptyBorder(6, 10, 6, 10)));
 
         for (NavTab tab : NAV_TABS) {
             addNavTab(nav, tab.screenKey(), tab.label(), tab.icon());
@@ -178,34 +263,76 @@ public class MobileApp extends JFrame {
 
     private void addNavTab(JPanel nav, String screenKey, String label, String iconChar) {
         JButton btn = new JButton() {
+            private float hoverProgress = 0f;
+
+            {
+                addMouseListener(new java.awt.event.MouseAdapter() {
+                    @Override
+                    public void mouseEntered(java.awt.event.MouseEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            hoverProgress = (float) p;
+                            repaint();
+                        }, null);
+                    }
+
+                    @Override
+                    public void mouseExited(java.awt.event.MouseEvent e) {
+                        Motion.animate(this, Motion.DURATION_FAST, p -> {
+                            hoverProgress = (float) (1.0 - p);
+                            repaint();
+                        }, null);
+                    }
+                });
+            }
+
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = Design.smooth(g);
                 boolean active = screenKey.equals(currentScreen);
-                Color fg = active ? Design.ORANGE : Design.MUTED;
+                Color fg = active ? Design.ORANGE : Motion.lerpColor(Design.MUTED, Design.NAVY, hoverProgress);
 
                 if (active) {
                     g2.setColor(Design.ORANGE_SOFT);
-                    g2.fillRoundRect(10, 2, getWidth() - 20, getHeight() - 4, 16, 16);
+                    g2.fillRoundRect(6, 2, getWidth() - 12, getHeight() - 4, 16, 16);
+                    g2.setColor(Design.ORANGE);
+                    g2.fillRoundRect((getWidth() - 24) / 2, 2, 24, 3, 3, 3);
+                } else if (hoverProgress > 0.02f) {
+                    g2.setColor(Motion.withAlpha(Design.PILL_HOVER, Math.round(180 * hoverProgress)));
+                    g2.fillRoundRect(6, 2, getWidth() - 12, getHeight() - 4, 16, 16);
                 }
 
-                g2.setColor(fg);
-                g2.setFont(Design.font(Font.BOLD, 17));
-                FontMetrics im = g2.getFontMetrics();
-                int ix = (getWidth() - im.stringWidth(iconChar)) / 2;
-                g2.drawString(iconChar, ix, 24);
+                int cx = getWidth() / 2;
+                Design.drawNavIcon(g2, screenKey, cx, 19, fg);
 
-                String text = label;
                 if (SCREEN_CART.equals(screenKey)) {
                     int count = getTotalItemCount();
                     if (count > 0) {
-                        text = "Cart (" + count + ")";
+                        String badgeText = count > 99 ? "99+" : String.valueOf(count);
+                        g2.setFont(Design.font(Font.BOLD, 9));
+                        FontMetrics bm = g2.getFontMetrics();
+                        int bw = Math.max(15, bm.stringWidth(badgeText) + 8);
+                        int bh = 15;
+                        int bx = cx + 6;
+                        int by = 5;
+
+                        Graphics2D bg2 = (Graphics2D) g2.create();
+                        bg2.translate(bx + bw / 2.0, by + bh / 2.0);
+                        bg2.scale(cartBadgeScale, cartBadgeScale);
+                        bg2.translate(-(bx + bw / 2.0), -(by + bh / 2.0));
+                        bg2.setColor(Design.ORANGE);
+                        bg2.fillRoundRect(bx, by, bw, bh, bh, bh);
+                        bg2.setColor(Color.WHITE);
+                        bg2.drawString(badgeText, bx + (bw - bm.stringWidth(badgeText)) / 2,
+                                by + (bh - bm.getHeight()) / 2 + bm.getAscent());
+                        bg2.dispose();
                     }
                 }
+
+                g2.setColor(fg);
                 g2.setFont(Design.font(active ? Font.BOLD : Font.PLAIN, 11));
                 FontMetrics lm = g2.getFontMetrics();
-                int lx = (getWidth() - lm.stringWidth(text)) / 2;
-                g2.drawString(text, lx, 44);
+                int lx = (getWidth() - lm.stringWidth(label)) / 2;
+                g2.drawString(label, lx, 46);
                 g2.dispose();
             }
         };
@@ -216,6 +343,7 @@ public class MobileApp extends JFrame {
     }
 
     public void navigateTo(String screen) {
+        boolean changed = !screen.equals(this.currentScreen);
         this.currentScreen = screen;
         boolean showNav = !SCREEN_LOGIN.equals(screen);
         bottomNav.setVisible(showNav);
@@ -231,6 +359,9 @@ public class MobileApp extends JFrame {
         }
 
         cardLayout.show(screenContainer, screen);
+        if (changed) {
+            transitionWrapper.triggerTransition();
+        }
         refreshNav();
     }
 
@@ -385,7 +516,8 @@ public class MobileApp extends JFrame {
             }
         }
         currentOrder.addItem(oi);
-        refreshNav();
+        pulseCartBadge();
+        showToast("Added " + item.getName() + " to cart");
     }
 
     public void incrementItem(MenuItem item) {
@@ -393,10 +525,11 @@ public class MobileApp extends JFrame {
         if (existing == null) {
             existing = new OrderItem(item, 1, AppConfig.SIZE_OPTIONS.get(0).label(), "");
             currentOrder.addItem(existing);
+            showToast("Added " + item.getName() + " to cart");
         } else {
             existing.updateQuantity(existing.getQuantity() + 1);
         }
-        refreshNav();
+        pulseCartBadge();
     }
 
     public void decrementItem(MenuItem item) {

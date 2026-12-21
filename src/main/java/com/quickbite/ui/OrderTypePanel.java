@@ -52,30 +52,49 @@ class OrderTypePanel extends JPanel {
         body.setOpaque(false);
 
         // Featured promo banner
-        JPanel banner = new JPanel(new BorderLayout(12, 0)) {
+        JPanel banner = new JPanel(new BorderLayout(14, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = Design.smooth(g);
-                GradientPaint gp = new GradientPaint(0, 0, Design.NAVY, getWidth(), getHeight(), Design.NAVY_HOVER);
+                int w = getWidth();
+                int h = getHeight();
+                g2.setColor(Design.PAINT_CARD_SHADOW);
+                g2.fillRoundRect(2, 4, w - 4, h - 4, 22, 22);
+                GradientPaint gp = new GradientPaint(0, 0, Design.NAVY, w, h, Design.NAVY_HOVER);
                 g2.setPaint(gp);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 22, 22);
+                g2.fillRoundRect(0, 0, w, h - 3, 22, 22);
+                g2.setColor(new Color(255, 255, 255, 18));
+                g2.fillOval(w - 92, -26, 120, 120);
                 g2.dispose();
             }
         };
         banner.setOpaque(false);
-        banner.setBorder(new EmptyBorder(16, 18, 16, 18));
+        banner.setBorder(new EmptyBorder(18, 18, 20, 18));
 
         JPanel bannerText = new JPanel();
         bannerText.setLayout(new BoxLayout(bannerText, BoxLayout.Y_AXIS));
         bannerText.setOpaque(false);
         bannerText.add(bannerEyebrow);
-        bannerText.add(Box.createVerticalStrut(4));
+        bannerText.add(Box.createVerticalStrut(5));
         bannerText.add(bannerTitle);
-        bannerText.add(Box.createVerticalStrut(2));
+        bannerText.add(Box.createVerticalStrut(3));
         bannerText.add(bannerSub);
 
+        JPanel thumbFrame = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Design.smooth(g);
+                g2.setColor(new Color(255, 255, 255, 32));
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 20, 20);
+                g2.dispose();
+            }
+        };
+        thumbFrame.setOpaque(false);
+        thumbFrame.setBorder(new EmptyBorder(3, 3, 3, 3));
+        thumbFrame.add(Design.createFoodThumbnail("chicken inasal.jpg", 64), BorderLayout.CENTER);
+
         banner.add(bannerText, BorderLayout.CENTER);
-        banner.add(Design.createFoodThumbnail("chicken inasal.jpg", 62), BorderLayout.EAST);
+        banner.add(thumbFrame, BorderLayout.EAST);
 
         // Data-driven order type selection cards
         JPanel orderSection = new JPanel(new BorderLayout(0, 12));

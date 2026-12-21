@@ -20,7 +20,9 @@ public class PaymentUI extends JPanel {
 
     private final MobileApp app;
     private final CardLayout viewCards = new CardLayout();
+    private final Motion.TransitionPanel viewTransition = new Motion.TransitionPanel(new BorderLayout());
     private final JPanel viewContainer = new JPanel(viewCards);
+    private String activeView = "";
 
     private final JPanel itemsList = new JPanel();
     private final JLabel orderTypeTag = Design.createLabel(AppConfig.ORDER_TYPE_DINE_IN, Font.BOLD, 12, Design.ORANGE);
@@ -30,6 +32,7 @@ public class PaymentUI extends JPanel {
     private boolean useEWallet = false;
     private final JButton cashChip = Design.createChipButton("Cash", true);
     private final JButton ewalletChip = Design.createChipButton("E-Wallet", false);
+    private final Motion.TransitionPanel paymentFieldsTransition = new Motion.TransitionPanel(new BorderLayout());
     private final JPanel paymentFieldsPanel = new JPanel(new CardLayout());
     private final JTextField cashTenderedField = Design.createTextField("Amount tendered (e.g. 500)");
     private final JComboBox<String> providerCombo = Design.createComboBox(
@@ -54,7 +57,8 @@ public class PaymentUI extends JPanel {
         viewContainer.add(buildCheckoutView(), "CHECKOUT");
         viewContainer.add(buildReceiptView(), "RECEIPT");
 
-        add(viewContainer, BorderLayout.CENTER);
+        viewTransition.add(viewContainer, BorderLayout.CENTER);
+        add(viewTransition, BorderLayout.CENTER);
         refresh();
     }
 
@@ -64,12 +68,32 @@ public class PaymentUI extends JPanel {
         empty.setOpaque(false);
         empty.setBorder(new EmptyBorder(90, 32, 40, 32));
 
+        JPanel iconCircle = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Design.smooth(g);
+                g2.setColor(Design.ORANGE_SOFT);
+                g2.fillOval(0, 0, getWidth(), getHeight());
+                Design.drawEmptyCartIcon(g2, getWidth() / 2, getHeight() / 2, Design.ORANGE);
+                g2.dispose();
+            }
+        };
+        iconCircle.setOpaque(false);
+        iconCircle.setPreferredSize(new Dimension(80, 80));
+        iconCircle.setMaximumSize(new Dimension(80, 80));
+        iconCircle.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel title = Design.createLabel("Your cart is empty", Font.BOLD, 20, Design.NAVY);
+        title.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
+        JLabel sub = Design.createLabel("Add delicious Filipino dishes from the menu.", Font.PLAIN, 13, Design.MUTED);
+        sub.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
+
         empty.add(Box.createVerticalGlue());
-        empty.add(Design.createLabel("🛒", Font.PLAIN, 54, Design.MUTED));
-        empty.add(Box.createVerticalStrut(12));
-        empty.add(Design.createLabel("Your cart is empty", Font.BOLD, 20, Design.NAVY));
+        empty.add(iconCircle);
+        empty.add(Box.createVerticalStrut(16));
+        empty.add(title);
         empty.add(Box.createVerticalStrut(6));
-        empty.add(Design.createLabel("Add delicious Filipino dishes from the menu.", Font.PLAIN, 13, Design.MUTED));
+        empty.add(sub);
         empty.add(Box.createVerticalStrut(22));
 
         JButton browse = Design.createPrimaryButton("Browse Menu", Design.ORANGE, Design.ORANGE_HOVER);
@@ -104,10 +128,7 @@ public class PaymentUI extends JPanel {
         itemsList.setLayout(new BoxLayout(itemsList, BoxLayout.Y_AXIS));
         itemsList.setOpaque(false);
         JScrollPane scroll = new JScrollPane(itemsList);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        Design.styleScrollPane(scroll);
 
         JPanel bottomCard = Design.createRoundedCard(new BorderLayout(0, 10), 20);
         bottomCard.setBorder(new EmptyBorder(14, 16, 16, 16));
@@ -136,6 +157,7 @@ public class PaymentUI extends JPanel {
         paymentFieldsPanel.setOpaque(false);
         paymentFieldsPanel.add(cashPanel, "CASH");
         paymentFieldsPanel.add(ewalletPanel, "EWALLET");
+        paymentFieldsTransition.add(paymentFieldsPanel, BorderLayout.CENTER);
 
         JPanel totalRow = new JPanel(new BorderLayout());
         totalRow.setOpaque(false);
@@ -150,7 +172,7 @@ public class PaymentUI extends JPanel {
         payTop.setOpaque(false);
         payTop.add(methodHeader);
         payTop.add(Box.createVerticalStrut(8));
-        payTop.add(paymentFieldsPanel);
+        payTop.add(paymentFieldsTransition);
         payTop.add(Box.createVerticalStrut(4));
         payTop.add(payErrorLabel);
 
@@ -182,16 +204,48 @@ public class PaymentUI extends JPanel {
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
         content.setOpaque(false);
 
-        JLabel check = Design.createLabel("✓", Font.BOLD, 42, Design.SUCCESS);
+        JPanel checkBadge = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Design.smooth(g);
+                g2.setColor(Design.SUCCESS_SOFT);
+                g2.fillOval(0, 0, getWidth(), getHeight());
+                g2.dispose();
+            }
+        };
+        checkBadge.setOpaque(false);
+        checkBadge.setPreferredSize(new Dimension(64, 64));
+        checkBadge.setMaximumSize(new Dimension(64, 64));
+        checkBadge.setAlignmentX(Component.CENTER_ALIGNMENT);
+        checkBadge.add(Design.createLabel("✓", Font.BOLD, 30, Design.SUCCESS), BorderLayout.CENTER);
+
+        JPanel divider = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = Design.smooth(g);
+                g2.setColor(Design.LINE);
+                Stroke dashed = new BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_BEVEL,
+                        0, new float[] { 5, 5 }, 0);
+                g2.setStroke(dashed);
+                g2.drawLine(0, getHeight() / 2, getWidth(), getHeight() / 2);
+                g2.dispose();
+            }
+        };
+        divider.setOpaque(false);
+        divider.setPreferredSize(new Dimension(0, 12));
+        divider.setMaximumSize(new Dimension(Integer.MAX_VALUE, 12));
+
         JLabel confirmed = Design.createLabel("Order Confirmed!", Font.BOLD, 22, Design.NAVY);
-        content.add(check);
-        content.add(Box.createVerticalStrut(6));
+        content.add(checkBadge);
+        content.add(Box.createVerticalStrut(10));
         content.add(confirmed);
         content.add(Box.createVerticalStrut(4));
         content.add(receiptOrderNo);
         content.add(Box.createVerticalStrut(8));
         content.add(receiptMeta);
-        content.add(Box.createVerticalStrut(12));
+        content.add(Box.createVerticalStrut(10));
+        content.add(divider);
+        content.add(Box.createVerticalStrut(10));
         content.add(receiptAmount);
         content.add(Box.createVerticalStrut(10));
         content.add(receiptLine);
@@ -225,6 +279,7 @@ public class PaymentUI extends JPanel {
         payErrorLabel.setText(" ");
         CardLayout cl = (CardLayout) paymentFieldsPanel.getLayout();
         cl.show(paymentFieldsPanel, ewallet ? "EWALLET" : "CASH");
+        paymentFieldsTransition.triggerTransition();
     }
 
     private void processCheckout() {
@@ -280,13 +335,22 @@ public class PaymentUI extends JPanel {
         receiptLine.setText(rec.paymentMethod);
         receiptLine.setToolTipText(rec.transaction.generateReceipt());
         receiptPrep.setText("Sent to Kitchen • Est. " + rec.estimatedMinutes + " mins");
-        viewCards.show(viewContainer, "RECEIPT");
+        showView("RECEIPT");
+    }
+
+    private void showView(String name) {
+        boolean changed = !name.equals(activeView);
+        activeView = name;
+        viewCards.show(viewContainer, name);
+        if (changed) {
+            viewTransition.triggerTransition();
+        }
     }
 
     public void refresh() {
         List<OrderItem> items = app.getCartOrderItems();
         if (items.isEmpty()) {
-            viewCards.show(viewContainer, "EMPTY");
+            showView("EMPTY");
             return;
         }
 
@@ -304,7 +368,7 @@ public class PaymentUI extends JPanel {
         }
         itemsList.revalidate();
         itemsList.repaint();
-        viewCards.show(viewContainer, "CHECKOUT");
+        showView("CHECKOUT");
     }
 
     private JPanel buildCartItemRow(OrderItem orderItem) {

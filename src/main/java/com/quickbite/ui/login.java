@@ -38,6 +38,8 @@ class Login extends JPanel {
     private final JButton submitBtn = Design.createPrimaryButton("Sign In", Design.ORANGE, Design.ORANGE_HOVER);
     private final JButton switchModeBtn = new JButton("Don't have an account? Sign Up");
     private final JButton togglePassBtn = new JButton("Show");
+    private final Motion.TransitionPanel formTransition = new Motion.TransitionPanel(new BorderLayout());
+    private JPanel formCard;
 
     Login(MobileApp app) {
         this.app = app;
@@ -72,8 +74,9 @@ class Login extends JPanel {
         wrapper.setOpaque(false);
 
         JPanel card = Design.createRoundedCard(new BorderLayout(), 24);
-        card.setBorder(new EmptyBorder(22, 20, 22, 20));
+        card.setBorder(new EmptyBorder(22, 20, 24, 20));
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 500));
+        this.formCard = card;
 
         JPanel fields = new JPanel();
         fields.setLayout(new BoxLayout(fields, BoxLayout.Y_AXIS));
@@ -133,11 +136,13 @@ class Login extends JPanel {
             signUpMode = !signUpMode;
             errorLabel.setText(" ");
             updateModeUI();
+            formTransition.triggerTransition();
         });
         fields.add(switchModeBtn);
 
         card.add(fields, BorderLayout.CENTER);
-        wrapper.add(card);
+        formTransition.add(card, BorderLayout.CENTER);
+        wrapper.add(formTransition);
         return wrapper;
     }
 
@@ -188,8 +193,13 @@ class Login extends JPanel {
 
     private void togglePasswordVisibility() {
         showPassword = !showPassword;
-        passwordField.setEchoChar(showPassword ? (char) 0 : '•');
+        passwordField.setEchoChar(showPassword ? (char) 0 : '\u2022');
         togglePassBtn.setText(showPassword ? "Hide" : "Show");
+    }
+
+    private void showInlineError(String message) {
+        errorLabel.setText(message);
+        Motion.shake(formCard);
     }
 
     private void handleSubmit() {
@@ -212,29 +222,29 @@ class Login extends JPanel {
         String password = new String(passwordField.getPassword());
 
         if (fullName.isEmpty()) {
-            errorLabel.setText("Please enter your full name.");
+            showInlineError("Please enter your full name.");
             return;
         }
         if (username.length() < MIN_USERNAME_LENGTH || username.contains(" ")) {
-            errorLabel.setText("Username must be at least " + MIN_USERNAME_LENGTH + " chars with no spaces.");
+            showInlineError("Username must be at least " + MIN_USERNAME_LENGTH + " chars with no spaces.");
             return;
         }
         if (!EMAIL_PATTERN.matcher(email).matches()) {
-            errorLabel.setText("Please enter a valid email address.");
+            showInlineError("Please enter a valid email address.");
             return;
         }
         if (password.length() < MIN_PASSWORD_LENGTH) {
-            errorLabel.setText("Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
+            showInlineError("Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
             return;
         }
 
         try {
             if (userRepository.existsByUsername(username)) {
-                errorLabel.setText("That username is already taken.");
+                showInlineError("That username is already taken.");
                 return;
             }
             if (userRepository.existsByEmail(email)) {
-                errorLabel.setText("That email is already registered.");
+                showInlineError("That email is already registered.");
                 return;
             }
 
@@ -256,14 +266,14 @@ class Login extends JPanel {
         String password = new String(passwordField.getPassword());
 
         if (identifier.isEmpty() || password.isEmpty()) {
-            errorLabel.setText("Please enter your username/email and password.");
+            showInlineError("Please enter your username/email and password.");
             return;
         }
 
         try {
             User authenticated = userRepository.authenticate(identifier, password);
             if (authenticated == null) {
-                errorLabel.setText("Invalid username/email or password.");
+                showInlineError("Invalid username/email or password.");
                 return;
             }
             errorLabel.setText(" ");

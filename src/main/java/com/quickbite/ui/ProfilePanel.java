@@ -47,7 +47,8 @@ class ProfilePanel extends JPanel {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = Design.smooth(g);
-                g2.setColor(Design.ORANGE);
+                GradientPaint gp = new GradientPaint(0, 0, Design.ORANGE_HOVER, getWidth(), getHeight(), Design.ORANGE);
+                g2.setPaint(gp);
                 g2.fillOval(0, 0, getWidth(), getHeight());
                 g2.dispose();
             }
@@ -75,6 +76,8 @@ class ProfilePanel extends JPanel {
         JPanel left = new JPanel();
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
         left.setOpaque(false);
+        salesSummaryLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
+        bestSellerLabel.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
         left.add(Design.createLeftLabel("SESSION REPORT", Font.BOLD, 10, Design.ORANGE));
         left.add(Box.createVerticalStrut(3));
         left.add(salesSummaryLabel);
@@ -96,10 +99,7 @@ class ProfilePanel extends JPanel {
         historyList.setOpaque(false);
 
         JScrollPane scroll = new JScrollPane(historyList);
-        scroll.setBorder(BorderFactory.createEmptyBorder());
-        scroll.setOpaque(false);
-        scroll.getViewport().setOpaque(false);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        Design.styleScrollPane(scroll);
 
         section.add(scroll, BorderLayout.CENTER);
         return section;
@@ -138,6 +138,7 @@ class ProfilePanel extends JPanel {
         if (app.getOrderHistory().isEmpty()) {
             JLabel empty = Design.createLabel("No orders placed yet in this session.",
                     Font.PLAIN, 13, Design.MUTED);
+            empty.setMaximumSize(new Dimension(Integer.MAX_VALUE, 100));
             empty.setBorder(new EmptyBorder(36, 0, 36, 0));
             historyList.add(empty);
         } else {
@@ -168,11 +169,16 @@ class ProfilePanel extends JPanel {
         left.add(Box.createVerticalStrut(3));
 
         OrderStatus status = rec.order.getStatus();
-        Color statusColor = status == OrderStatus.COMPLETED || status == OrderStatus.READY
-                ? Design.SUCCESS
-                : Design.ORANGE;
-        left.add(Design.createLeftLabel("Status: " + status.name() + " • " + Design.formatPrice(rec.total),
-                Font.BOLD, 12, statusColor));
+        boolean done = status == OrderStatus.COMPLETED || status == OrderStatus.READY;
+        Color statusColor = done ? Design.SUCCESS : Design.ORANGE;
+        Color statusBg = done ? Design.SUCCESS_SOFT : Design.ORANGE_SOFT;
+
+        JPanel statusRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        statusRow.setOpaque(false);
+        statusRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        statusRow.add(Design.createBadge(status.name(), statusBg, statusColor));
+        statusRow.add(Design.createLeftLabel(Design.formatPrice(rec.total), Font.BOLD, 12, Design.NAVY));
+        left.add(statusRow);
 
         JPanel right = new JPanel(new GridBagLayout());
         right.setOpaque(false);
