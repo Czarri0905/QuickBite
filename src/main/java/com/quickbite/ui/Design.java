@@ -1,5 +1,4 @@
 package com.quickbite.ui;
-
 import java.awt.*;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
@@ -8,11 +7,11 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-
 import com.quickbite.config.AppConfig;
 
 /** Shared colors, typography, image loading, and mobile-style UI components. */
@@ -31,15 +30,29 @@ public class Design {
     public static final Color SUCCESS = new Color(34, 160, 107);
     public static final Color SUCCESS_SOFT = new Color(230, 248, 239);
     public static final Color DANGER = new Color(220, 68, 68);
+    public static final Color PILL_HOVER = new Color(236, 240, 246);
+    public static final Color CARD_SHADOW = new Color(15, 23, 42, 14);
+    public static final Color PAINT_CARD_SHADOW = new Color(0, 0, 0, 20);
+    public static final Color WHITE_SOFT = new Color(255, 255, 255, 220);
+    public static final Color WHITE_GLOW = new Color(255, 255, 255, 45);
 
-    private static final int CARD_SHADOW = 4;
+    private static final int CARD_SHADOW_SIZE = 4;
+    private static final int SMALL_RADIUS = 16;
+    private static final int MEDIUM_RADIUS = 18;
+    private static final int LARGE_RADIUS = 22;
+    private static final int PILL_BUTTON_HEIGHT = 48;
+    private static final int CARD_HEIGHT = 108;
+    private static final int COMBO_BOX_WIDTH = 120;
+    private static final int COMBO_BOX_HEIGHT = 36;
+    private static final int THUMB_FALLBACK_FONT_DIVISOR = 2;
+    private static final String THUMB_FALLBACK_TEXT = "🍽";
     private static final Map<String, ImageIcon> IMAGE_CACHE = new HashMap<>();
 
     private Design() {
     }
 
     public static Font font(int style, int size) {
-        return new Font("SansSerif", style, size);
+        return new Font(AppConfig.FONT_FAMILY, style, size);
     }
 
     public static Graphics2D smooth(Graphics g) {
@@ -109,7 +122,7 @@ public class Design {
                         : getModel().isPressed() ? bg.darker()
                         : getModel().isRollover() ? hover : bg;
                 g2.setColor(c);
-                g2.fillRoundRect(0, 0, w, h, 24, 24);
+                g2.fillRoundRect(0, 0, w, h, LARGE_RADIUS, LARGE_RADIUS);
                 g2.dispose();
                 super.paintComponent(g);
             }
@@ -117,8 +130,8 @@ public class Design {
         removeDefaultLook(btn);
         btn.setFont(font(Font.BOLD, 15));
         btn.setForeground(Color.WHITE);
-        btn.setPreferredSize(new Dimension(200, 48));
-        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+        btn.setPreferredSize(new Dimension(200, PILL_BUTTON_HEIGHT));
+        btn.setMaximumSize(new Dimension(Integer.MAX_VALUE, PILL_BUTTON_HEIGHT));
         return btn;
     }
 
@@ -130,7 +143,7 @@ public class Design {
                 Graphics2D g2 = smooth(g);
                 int w = getWidth() - 1;
                 int h = getHeight() - 1;
-                g2.setColor(getModel().isRollover() ? new Color(236, 240, 246) : SURFACE);
+                g2.setColor(getModel().isRollover() ? PILL_HOVER : SURFACE);
                 g2.fillRoundRect(0, 0, w, h, h, h);
                 g2.setColor(hasFocus() ? ORANGE : LINE);
                 g2.setStroke(new BasicStroke(hasFocus() ? 1.8f : 1f));
@@ -189,9 +202,9 @@ public class Design {
             }
         };
         removeDefaultLook(card);
-        card.setPreferredSize(new Dimension(0, 108));
-        card.setMinimumSize(new Dimension(0, 108));
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 108));
+        card.setPreferredSize(new Dimension(0, CARD_HEIGHT));
+        card.setMinimumSize(new Dimension(0, CARD_HEIGHT));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, CARD_HEIGHT));
         return card;
     }
 
@@ -203,7 +216,7 @@ public class Design {
                 Graphics2D g2 = smooth(g);
                 int w = getWidth();
                 int h = getHeight();
-                g2.setColor(new Color(15, 23, 42, 14));
+                g2.setColor(CARD_SHADOW);
                 g2.fillRoundRect(1, 3, w - 2, h - 3, radius, radius);
                 g2.setColor(SURFACE);
                 g2.fillRoundRect(0, 0, w - 1, h - 4, radius, radius);
@@ -223,7 +236,7 @@ public class Design {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
                 g2.setColor(SURFACE);
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, SMALL_RADIUS, SMALL_RADIUS);
                 g2.dispose();
                 super.paintComponent(g);
                 if (getText().isEmpty() && !isFocusOwner()) {
@@ -242,7 +255,7 @@ public class Design {
                 Graphics2D g2 = smooth(g);
                 g2.setColor(isFocusOwner() ? ORANGE : LINE);
                 g2.setStroke(new BasicStroke(isFocusOwner() ? 1.8f : 1f));
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, SMALL_RADIUS, SMALL_RADIUS);
                 g2.dispose();
             }
         };
@@ -270,7 +283,7 @@ public class Design {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = smooth(g);
                 g2.setColor(SURFACE);
-                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, SMALL_RADIUS, SMALL_RADIUS);
                 g2.dispose();
                 super.paintComponent(g);
                 if (getPassword().length == 0 && !isFocusOwner()) {
@@ -289,7 +302,7 @@ public class Design {
                 Graphics2D g2 = smooth(g);
                 g2.setColor(isFocusOwner() ? ORANGE : LINE);
                 g2.setStroke(new BasicStroke(isFocusOwner() ? 1.8f : 1f));
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, SMALL_RADIUS, SMALL_RADIUS);
                 g2.dispose();
             }
         };
@@ -315,7 +328,7 @@ public class Design {
         box.setFont(font(Font.PLAIN, 13));
         box.setBackground(SURFACE);
         box.setForeground(NAVY);
-        box.setPreferredSize(new Dimension(120, 36));
+        box.setPreferredSize(new Dimension(COMBO_BOX_WIDTH, COMBO_BOX_HEIGHT));
         return box;
     }
 
@@ -330,8 +343,8 @@ public class Design {
             thumb.setIcon(icon);
         } else {
             thumb.setHorizontalAlignment(SwingConstants.CENTER);
-            thumb.setText("🍽");
-            thumb.setFont(font(Font.PLAIN, size / 2));
+            thumb.setText(THUMB_FALLBACK_TEXT);
+            thumb.setFont(font(Font.PLAIN, size / THUMB_FALLBACK_FONT_DIVISOR));
             thumb.setOpaque(true);
             thumb.setBackground(ORANGE_SOFT);
         }
@@ -346,9 +359,9 @@ public class Design {
         if (IMAGE_CACHE.containsKey(key)) {
             return IMAGE_CACHE.get(key);
         }
-        File file = new File("images", fileName);
+        File file = new File(AppConfig.IMAGE_DIRECTORY, fileName);
         if (!file.exists()) {
-            file = new File(System.getProperty("user.dir"), "images" + File.separator + fileName);
+            file = new File(System.getProperty("user.dir"), AppConfig.IMAGE_DIRECTORY + File.separator + fileName);
         }
         if (!file.exists()) {
             return null;
@@ -362,7 +375,7 @@ public class Design {
             Graphics2D g2 = out.createGraphics();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g2.setClip(new RoundRectangle2D.Float(0, 0, size, size, 18, 18));
+            g2.setClip(new RoundRectangle2D.Float(0, 0, size, size, MEDIUM_RADIUS, MEDIUM_RADIUS));
 
             int minDim = Math.min(src.getWidth(), src.getHeight());
             int sx = (src.getWidth() - minDim) / 2;
@@ -390,15 +403,15 @@ public class Design {
     private static void paintCard(Graphics g, JButton card, String detail, Color normalColor, Color hoverColor) {
         Graphics2D g2 = smooth(g);
         int width = card.getWidth();
-        int height = card.getHeight() - CARD_SHADOW;
+        int height = card.getHeight() - CARD_SHADOW_SIZE;
 
-        g2.setColor(new Color(0, 0, 0, 20));
-        g2.fillRoundRect(2, CARD_SHADOW, width - 4, height, 22, 22);
+        g2.setColor(PAINT_CARD_SHADOW);
+        g2.fillRoundRect(2, CARD_SHADOW_SIZE, width - 4, height, LARGE_RADIUS, LARGE_RADIUS);
 
         Color color = card.getModel().isPressed() ? normalColor.darker()
                 : card.getModel().isRollover() ? hoverColor : normalColor;
         g2.setColor(color);
-        g2.fillRoundRect(0, 0, width, height, 22, 22);
+        g2.fillRoundRect(0, 0, width, height, LARGE_RADIUS, LARGE_RADIUS);
 
         Font titleFont = font(Font.BOLD, 21);
         Font detailFont = font(Font.PLAIN, 13);
@@ -412,13 +425,13 @@ public class Design {
         g2.drawString(card.getText(), 22, top + tm.getAscent());
 
         g2.setFont(detailFont);
-        g2.setColor(new Color(255, 255, 255, 220));
+        g2.setColor(WHITE_SOFT);
         g2.drawString(detail, 22, top + tm.getHeight() + 4 + dm.getAscent());
 
         int d = 38;
         int ax = width - 22 - d;
         int ay = (height - d) / 2;
-        g2.setColor(new Color(255, 255, 255, 45));
+        g2.setColor(WHITE_GLOW);
         g2.fillOval(ax, ay, d, d);
 
         int cx = ax + d / 2;
@@ -473,10 +486,10 @@ public class Design {
     }
 
     public static String formatPrice(double price) {
-        return String.format("%s %,.2f", AppConfig.CURRENCY_CODE, price);
+        return String.format(Locale.ROOT, "%s %,.2f", AppConfig.CURRENCY_CODE, price);
     }
 
     public static String formatPrice(BigDecimal price) {
-        return String.format("%s %,.2f", AppConfig.CURRENCY_CODE, price);
+        return String.format(Locale.ROOT, "%s %,.2f", AppConfig.CURRENCY_CODE, price);
     }
 }

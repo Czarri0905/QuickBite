@@ -24,6 +24,8 @@ public final class AppConfig {
     public static final int WINDOW_MIN_HEIGHT = 700;
     public static final int WINDOW_MAX_WIDTH = 480;
     public static final int WINDOW_MAX_HEIGHT = 960;
+    public static final String FONT_FAMILY = "SansSerif";
+    public static final String IMAGE_DIRECTORY = "images";
 
     // Order & Kitchen defaults
     public static final String ORDER_TYPE_DINE_IN = "Dine In";

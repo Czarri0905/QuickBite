@@ -1,5 +1,4 @@
 package com.quickbite.ui;
-
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -7,12 +6,10 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
-
 import com.quickbite.config.AppConfig;
 import com.quickbite.config.AppConfig.SizeOption;
 import com.quickbite.model.AddOn;
 import com.quickbite.model.MenuItem;
-
 /**
  * Reusable modal dialog for customizing a MenuItem with size, add-ons, remarks, and quantity.
  */
