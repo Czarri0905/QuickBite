@@ -1,19 +1,26 @@
 package com.quickbite.ui;
 
 import java.awt.*;
-import java.util.HashMap;
-import java.util.Map;
+import java.sql.SQLException;
+import java.util.regex.Pattern;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
 import com.quickbite.Quickbite;
 import com.quickbite.config.AppConfig;
+import com.quickbite.model.User;
+import com.quickbite.repository.DatabaseConnection;
+import com.quickbite.repository.UserRepository;
 
-/** Mobile-style Login & Sign-Up screen for QuickBite. */
+/** Mobile-style Login & Sign-Up screen for QuickBite backed by MySQL. */
 class Login extends JPanel {
 
+    private static final int MIN_PASSWORD_LENGTH = 6;
+    private static final int MIN_USERNAME_LENGTH = 3;
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
     private final MobileApp app;
-    private final Map<String, String[]> accounts = new HashMap<>();
+    private final UserRepository userRepository = new UserRepository();
 
     private boolean signUpMode = false;
     private boolean showPassword = false;
@@ -22,6 +29,9 @@ class Login extends JPanel {
     private final JLabel formSubtitle = Design.createLeftLabel("Sign in to order faster", Font.PLAIN, 13, Design.MUTED);
     private final JLabel nameLabel = Design.createLeftLabel("Full Name", Font.BOLD, 12, Design.NAVY);
     private final JTextField nameField = Design.createTextField("e.g. Cedji Teoxon");
+    private final JLabel usernameLabel = Design.createLeftLabel("Username", Font.BOLD, 12, Design.NAVY);
+    private final JTextField usernameField = Design.createTextField("e.g. cedji");
+    private final JLabel emailLabel = Design.createLeftLabel("Email or Username", Font.BOLD, 12, Design.NAVY);
     private final JTextField emailField = Design.createTextField("Email or username");
     private final JPasswordField passwordField = Design.createPasswordField("Password");
     private final JLabel errorLabel = Design.createLeftLabel(" ", Font.PLAIN, 12, Design.DANGER);
@@ -31,11 +41,6 @@ class Login extends JPanel {
 
     Login(MobileApp app) {
         this.app = app;
-        // Demo account ready out of the box
-        accounts.put(AppConfig.DEMO_USERNAME, new String[] {
-                AppConfig.DEMO_PASSWORD, AppConfig.DEMO_FULL_NAME, AppConfig.DEMO_EMAIL });
-        accounts.put(AppConfig.DEMO_EMAIL, new String[] {
-                AppConfig.DEMO_PASSWORD, AppConfig.DEMO_FULL_NAME, AppConfig.DEMO_EMAIL });
 
         setLayout(new BorderLayout());
         setBackground(Design.BACKGROUND);
@@ -68,7 +73,7 @@ class Login extends JPanel {
 
         JPanel card = Design.createRoundedCard(new BorderLayout(), 24);
         card.setBorder(new EmptyBorder(22, 20, 22, 20));
-        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 440));
+        card.setMaximumSize(new Dimension(Integer.MAX_VALUE, 500));
 
         JPanel fields = new JPanel();
         fields.setLayout(new BoxLayout(fields, BoxLayout.Y_AXIS));
@@ -84,7 +89,12 @@ class Login extends JPanel {
         fields.add(nameField);
         fields.add(Box.createVerticalStrut(10));
 
-        fields.add(Design.createLeftLabel("Email or Username", Font.BOLD, 12, Design.NAVY));
+        fields.add(usernameLabel);
+        fields.add(Box.createVerticalStrut(5));
+        fields.add(usernameField);
+        fields.add(Box.createVerticalStrut(10));
+
+        fields.add(emailLabel);
         fields.add(Box.createVerticalStrut(5));
         fields.add(emailField);
         fields.add(Box.createVerticalStrut(10));
@@ -128,12 +138,6 @@ class Login extends JPanel {
 
         card.add(fields, BorderLayout.CENTER);
         wrapper.add(card);
-        wrapper.add(Box.createVerticalStrut(12));
-
-        JLabel hint = Design.createLabel(
-                "Demo login: " + AppConfig.DEMO_USERNAME + " / " + AppConfig.DEMO_PASSWORD,
-                Font.PLAIN, 12, Design.MUTED);
-        wrapper.add(hint);
         return wrapper;
     }
 
@@ -147,20 +151,34 @@ class Login extends JPanel {
         guestBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
         guestBtn.addActionListener(e -> app.signIn(AppConfig.GUEST_NAME, AppConfig.GUEST_EMAIL));
         bottom.add(guestBtn);
+
+        bottom.add(Box.createVerticalStrut(6));
+        JButton staffBtn = new JButton("Staff Portal");
+        Design.removeDefaultLook(staffBtn);
+        staffBtn.setFont(Design.font(Font.BOLD, 12));
+        staffBtn.setForeground(Design.MUTED);
+        staffBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        staffBtn.addActionListener(e -> StaffDashboard.showStaffLogin(this));
+        bottom.add(staffBtn);
         return bottom;
     }
 
     private void updateModeUI() {
         nameLabel.setVisible(signUpMode);
         nameField.setVisible(signUpMode);
+        usernameLabel.setVisible(signUpMode);
+        usernameField.setVisible(signUpMode);
+
         if (signUpMode) {
             formTitle.setText("Create account");
             formSubtitle.setText("Join QuickBite in seconds");
+            emailLabel.setText("Email");
             submitBtn.setText("Create Account");
             switchModeBtn.setText("Already have an account? Sign In");
         } else {
             formTitle.setText("Welcome back");
             formSubtitle.setText("Sign in to order faster");
+            emailLabel.setText("Email or Username");
             submitBtn.setText("Sign In");
             switchModeBtn.setText("Don't have an account? Sign Up");
         }
@@ -175,49 +193,94 @@ class Login extends JPanel {
     }
 
     private void handleSubmit() {
-        String identifier = emailField.getText().trim();
-        String password = new String(passwordField.getPassword());
-
-        if (signUpMode) {
-            String fullName = nameField.getText().trim();
-            if (fullName.isEmpty() || identifier.isEmpty() || password.length() < 4) {
-                errorLabel.setText("Enter name, email/username, and 4+ char password.");
-                return;
-            }
-            accounts.put(identifier.toLowerCase(), new String[] { password, fullName, identifier });
-            errorLabel.setText(" ");
-            app.signIn(fullName, identifier);
+        if (!DatabaseConnection.isConfigured()) {
+            showDatabaseError("Database is not configured. Copy db.properties.example to db.properties to sign in.");
             return;
         }
+
+        if (signUpMode) {
+            handleSignUp();
+        } else {
+            handleSignIn();
+        }
+    }
+
+    private void handleSignUp() {
+        String fullName = nameField.getText().trim();
+        String username = usernameField.getText().trim();
+        String email = emailField.getText().trim().toLowerCase();
+        String password = new String(passwordField.getPassword());
+
+        if (fullName.isEmpty()) {
+            errorLabel.setText("Please enter your full name.");
+            return;
+        }
+        if (username.length() < MIN_USERNAME_LENGTH || username.contains(" ")) {
+            errorLabel.setText("Username must be at least " + MIN_USERNAME_LENGTH + " chars with no spaces.");
+            return;
+        }
+        if (!EMAIL_PATTERN.matcher(email).matches()) {
+            errorLabel.setText("Please enter a valid email address.");
+            return;
+        }
+        if (password.length() < MIN_PASSWORD_LENGTH) {
+            errorLabel.setText("Password must be at least " + MIN_PASSWORD_LENGTH + " characters.");
+            return;
+        }
+
+        try {
+            if (userRepository.existsByUsername(username)) {
+                errorLabel.setText("That username is already taken.");
+                return;
+            }
+            if (userRepository.existsByEmail(email)) {
+                errorLabel.setText("That email is already registered.");
+                return;
+            }
+
+            User newUser = new User(fullName, username, email, password);
+            User savedUser = userRepository.save(newUser);
+            errorLabel.setText(" ");
+            JOptionPane.showMessageDialog(this,
+                    "Account created! Welcome, " + savedUser.getFullName() + ".",
+                    "Sign Up Successful",
+                    JOptionPane.INFORMATION_MESSAGE);
+            app.signIn(savedUser);
+        } catch (SQLException ex) {
+            showDatabaseError("Could not create account: " + ex.getMessage());
+        }
+    }
+
+    private void handleSignIn() {
+        String identifier = emailField.getText().trim();
+        String password = new String(passwordField.getPassword());
 
         if (identifier.isEmpty() || password.isEmpty()) {
             errorLabel.setText("Please enter your username/email and password.");
             return;
         }
 
-        String[] stored = accounts.get(identifier.toLowerCase());
-        if (stored != null) {
-            if (!stored[0].equals(password)) {
-                errorLabel.setText("Incorrect password. Try demo / 1234.");
+        try {
+            User authenticated = userRepository.authenticate(identifier, password);
+            if (authenticated == null) {
+                errorLabel.setText("Invalid username/email or password.");
                 return;
             }
             errorLabel.setText(" ");
-            app.signIn(stored[1], stored[2]);
-        } else if (password.length() >= 4) {
-            // Allow smooth onboarding for any 4+ char password on a new username
-            String displayName = identifier.contains("@")
-                    ? identifier.substring(0, identifier.indexOf('@'))
-                    : identifier;
-            displayName = displayName.substring(0, 1).toUpperCase() + displayName.substring(1);
-            errorLabel.setText(" ");
-            app.signIn(displayName, identifier);
-        } else {
-            errorLabel.setText("Password must be at least 4 characters.");
+            app.signIn(authenticated);
+        } catch (SQLException ex) {
+            showDatabaseError("Could not sign in: " + ex.getMessage());
         }
+    }
+
+    private void showDatabaseError(String message) {
+        errorLabel.setText("Database error. Check your connection.");
+        JOptionPane.showMessageDialog(this, message, "Database Error", JOptionPane.ERROR_MESSAGE);
     }
 
     public void resetFields() {
         nameField.setText("");
+        usernameField.setText("");
         emailField.setText("");
         passwordField.setText("");
         errorLabel.setText(" ");

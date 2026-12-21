@@ -1,15 +1,21 @@
 package com.quickbite.service;
-import java.sql.Date;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Date;
 
 public abstract class Payment {
     private int paymentId;
-    private double amount;
+    private BigDecimal amount = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
     private Date paymentDate;
 
-    public abstract boolean process(double amount);
-    
-    public abstract String getReceiptLine(double amount);
+    public abstract boolean process(BigDecimal amount);
+
+    public abstract String getReceiptLine(BigDecimal amount);
+
+    protected static BigDecimal money(BigDecimal value) {
+        return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP);
+    }
 
     public void setPaymentId(int paymentId) {
         this.paymentId = paymentId;
@@ -19,11 +25,11 @@ public abstract class Payment {
         return paymentId;
     }
 
-    public void setAmount(double amount) {
-        this.amount = amount;
+    public void setAmount(BigDecimal amount) {
+        this.amount = money(amount);
     }
 
-    public double getAmount() {
+    public BigDecimal getAmount() {
         return amount;
     }
 

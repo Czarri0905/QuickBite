@@ -1,4 +1,7 @@
 package com.quickbite.model;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,16 +43,15 @@ public class Order {
     }
 
     /**
-     * Computes the total amount for the order by summing up the subtotals of all order items.
-     *
-     * @return The total amount for the order.
+     * Computes the total amount for the order by summing up the subtotals of all order items
+     * using exact BigDecimal currency math (HALF_UP to 2 decimal places).
      */
-    public double computeTotal() {
-        double total = 0;
+    public BigDecimal computeTotal() {
+        BigDecimal total = BigDecimal.ZERO;
         for (OrderItem item : items) {
-            total += item.getSubtotal();
+            total = total.add(item.getSubtotal());
         }
-        return total;
+        return total.setScale(2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -75,7 +77,7 @@ public class Order {
         return new TransactionRecord(
             "TXN" + orderNo,
             new Timestamp(System.currentTimeMillis()),
-            computeTotal());
+            computeTotal().doubleValue());
     }
 
     public List<OrderItem> getItems() {

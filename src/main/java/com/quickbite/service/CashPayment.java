@@ -1,33 +1,36 @@
 package com.quickbite.service;
+
 import java.math.BigDecimal;
 
 public class CashPayment extends Payment {
-    private double amountTendered;
+    private final BigDecimal amountTendered;
 
-    public CashPayment(double amountTendered) {
-        this.amountTendered = amountTendered;
+    public CashPayment(BigDecimal amountTendered) {
+        this.amountTendered = money(amountTendered);
     }
 
-    public double getAmountTendered() {
+    public BigDecimal getAmountTendered() {
         return amountTendered;
     }
 
-    public BigDecimal getChange(double amount) {
-        if(process(amount)) {
-            return BigDecimal.valueOf(amountTendered - amount); // Return the change if payment is successful
-        } else {
+    public BigDecimal getChange(BigDecimal amount) {
+        if (!process(amount)) {
             throw new IllegalArgumentException("Insufficient amount tendered for the order total.");
         }
+        return money(amountTendered.subtract(money(amount)));
     }
 
     @Override
-    public boolean process(double amount) {
-        return amountTendered >= amount; // Payment is successful if the amount tendered is greater than or equal to the total amount due
+    public boolean process(BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return false;
+        }
+        return amountTendered.compareTo(money(amount)) >= 0;
     }
 
     @Override
-    public String getReceiptLine(double amount) {
-        // Implement logic to generate a receipt line for the cash payment
-        return "Cash Payment - Amount Tendered: " + amountTendered + ", Change: " + getChange(amount);
+    public String getReceiptLine(BigDecimal amount) {
+        return "Cash Payment - Amount Tendered: PHP " + amountTendered
+                + ", Change: PHP " + getChange(amount);
     }
 }

@@ -4,6 +4,7 @@ public class MenuItem {
     private String name;
     private String category;
     private double price;
+    private String imagePath;
     boolean available;
 
     public void setPrice(double price) {
@@ -28,6 +29,14 @@ public class MenuItem {
 
     public String getName() {
         return name;
+    }
+
+    public String getImagePath() {
+        return imagePath;
+    }
+
+    public void setImagePath(String imagePath) {
+        this.imagePath = imagePath;
     }
 
     public void setAvailability(boolean available) {

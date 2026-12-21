@@ -1,6 +1,7 @@
 package com.quickbite.repository;
 
 import com.quickbite.model.Staff;
+import com.quickbite.service.PasswordHasher;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -30,12 +31,15 @@ public class StaffRepository {
 
     public Staff save(Staff staff) throws SQLException {
         String sql = "INSERT INTO staff (full_name, username, password, active, role) VALUES (?, ?, ?, ?, ?)";
+        String hashedPassword = PasswordHasher.isHashed(staff.getPassword())
+                ? staff.getPassword()
+                : PasswordHasher.hash(staff.getPassword());
 
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             pst.setString(1, staff.getFullName());
             pst.setString(2, staff.getUsername());
-            pst.setString(3, staff.getPassword());
+            pst.setString(3, hashedPassword);
             pst.setInt(4, staff.isActive() ? 1 : 0);
             pst.setString(5, staff.getRole());
 
@@ -46,6 +50,7 @@ public class StaffRepository {
             try (ResultSet keys = pst.getGeneratedKeys()) {
                 if (keys.next()) {
                     staff.setStaffId(keys.getInt(1));
+                    staff.setPassword(hashedPassword);
                 } else {
                     throw new SQLException("Creating staff member failed, no ID obtained.");
                 }
@@ -117,36 +122,38 @@ public class StaffRepository {
         return staffList;
     }
 
-    public Staff authenticate(String username, String password) throws SQLException {
-        String sql = BASE_SELECT + "WHERE username = ? AND password = ? AND active = 1";
-
-        try (Connection conn = DatabaseConnection.getConnection();
-                PreparedStatement pst = conn.prepareStatement(sql)) {
-            pst.setString(1, username);
-            pst.setString(2, password);
-
-            try (ResultSet rs = pst.executeQuery()) {
-                if (rs.next()) {
-                    return mapRow(rs);
-                }
-            }
+    /** Authenticates an active staff member using PBKDF2 password verification. */
+    public Staff authenticate(String username, String plainPassword) throws SQLException {
+        Staff staff = findByUsername(username);
+        if (staff == null || !staff.isActive()) {
+            return null;
+        }
+        if (PasswordHasher.verify(plainPassword, staff.getPassword())) {
+            return staff;
         }
         return null;
     }
 
     public boolean update(Staff staff) throws SQLException {
         String sql = "UPDATE staff SET full_name = ?, username = ?, password = ?, active = ?, role = ? WHERE staff_id = ?";
+        String hashedPassword = PasswordHasher.isHashed(staff.getPassword())
+                ? staff.getPassword()
+                : PasswordHasher.hash(staff.getPassword());
 
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setString(1, staff.getFullName());
             pst.setString(2, staff.getUsername());
-            pst.setString(3, staff.getPassword());
+            pst.setString(3, hashedPassword);
             pst.setInt(4, staff.isActive() ? 1 : 0);
             pst.setString(5, staff.getRole());
             pst.setInt(6, staff.getStaffId());
 
-            return pst.executeUpdate() > 0;
+            boolean updated = pst.executeUpdate() > 0;
+            if (updated) {
+                staff.setPassword(hashedPassword);
+            }
+            return updated;
         }
     }
 

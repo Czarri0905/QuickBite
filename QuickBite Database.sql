@@ -68,17 +68,15 @@ CREATE TABLE `category` (
   `NAME` varchar(50) NOT NULL,
   PRIMARY KEY (`category_id`),
   UNIQUE KEY `NAME` (`NAME`)
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `category` */
 
 insert  into `category`(`category_id`,`NAME`) values 
-(1,'Burgers'),
-(6,'Desserts'),
-(5,'Drinks'),
-(2,'Meals'),
-(3,'Pasta'),
-(4,'Sides');
+(4,'Desserts'),
+(3,'Drinks'),
+(1,'Meals'),
+(2,'Snacks');
 
 /*Table structure for table `dining_table` */
 
@@ -134,22 +132,29 @@ CREATE TABLE `menu_item` (
   `category_id` int NOT NULL,
   `price` decimal(10,2) NOT NULL,
   `available` tinyint(1) NOT NULL DEFAULT '1',
+  `image_path` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`item_id`),
   KEY `category_id` (`category_id`),
   CONSTRAINT `menu_item_ibfk_1` FOREIGN KEY (`category_id`) REFERENCES `category` (`category_id`),
   CONSTRAINT `menu_item_chk_1` CHECK ((`price` > 0)),
   CONSTRAINT `menu_item_chk_2` CHECK ((`available` in (0,1)))
-) ENGINE=InnoDB AUTO_INCREMENT=7 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=13 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 /*Data for the table `menu_item` */
 
-insert  into `menu_item`(`item_id`,`NAME`,`category_id`,`price`,`available`) values 
-(1,'Classic Burger',1,129.00,1),
-(2,'Crispy Chicken Meal',2,159.00,1),
-(3,'Spaghetti',3,139.00,1),
-(4,'French Fries',4,59.00,1),
-(5,'Iced Tea',5,39.00,1),
-(6,'Chocolate Sundae',6,49.00,1);
+insert  into `menu_item`(`item_id`,`NAME`,`category_id`,`price`,`available`,`image_path`) values 
+(1,'Chicken Adobo',1,149.00,1,'chicken adobo.jpg'),
+(2,'Chicken Inasal',1,159.00,1,'chicken inasal.jpg'),
+(3,'Sisig with Egg',1,165.00,1,'sisegg.jpg'),
+(4,'Beef Kaldereta',1,179.00,1,'kaldereta.jpg'),
+(5,'Lumpiang Shanghai',2,75.00,1,'lumpia.jpg'),
+(6,'Kwek-Kwek (6 pcs)',2,55.00,1,'kwekwek.jpg'),
+(7,'Beef Empanada',2,65.00,1,'empanada.jpg'),
+(8,'Calamansi Juice',3,45.00,1,'calamansi.jpg'),
+(9,'Sago\'t Gulaman',3,49.00,1,'gulaman.jpg'),
+(10,'Iced Tea',3,39.00,1,'tea.jpg'),
+(11,'Leche Flan',4,69.00,1,'leche.jpg'),
+(12,'Ube Halaya',4,79.00,1,'ube.jpg');
 
 /*Table structure for table `order_item` */
 
@@ -476,6 +481,11 @@ DROP TABLE IF EXISTS `v_order_totals`;
 /*!50001 DROP VIEW IF EXISTS `v_order_totals` */;
 
 /*!50001 CREATE ALGORITHM=UNDEFINED DEFINER=`root`@`localhost` SQL SECURITY DEFINER VIEW `v_order_totals` AS select `v_order_lines`.`order_no` AS `order_no`,sum(`v_order_lines`.`line_total`) AS `total` from `v_order_lines` group by `v_order_lines`.`order_no` */;
+
+/* Dedicated least-privilege local app account (change password in production) */
+CREATE USER IF NOT EXISTS 'quickbite_app'@'localhost' IDENTIFIED BY 'quickbite123';
+GRANT SELECT, INSERT, UPDATE, DELETE, SHOW VIEW, EXECUTE ON `quickbite`.* TO 'quickbite_app'@'localhost';
+FLUSH PRIVILEGES;
 
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

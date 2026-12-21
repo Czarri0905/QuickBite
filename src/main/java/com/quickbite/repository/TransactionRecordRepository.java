@@ -23,11 +23,17 @@ public class TransactionRecordRepository {
     }
 
     public TransactionRecord save(int orderNo, TransactionRecord record) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            return save(orderNo, record, conn);
+        }
+    }
+
+    /** Saves a transaction record using an existing JDBC connection for transaction support. */
+    public TransactionRecord save(int orderNo, TransactionRecord record, Connection conn) throws SQLException {
         String sql = "INSERT INTO transaction_record " +
                 "(transaction_no, order_no, date_time, total) VALUES (?, ?, ?, ?)";
 
-        try (Connection conn = DatabaseConnection.getConnection();
-                PreparedStatement pst = conn.prepareStatement(sql)) {
+        try (PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setString(1, record.getTransactionNo());
             pst.setInt(2, orderNo);
             pst.setTimestamp(3, record.getDateTime());
@@ -37,7 +43,6 @@ public class TransactionRecordRepository {
                 throw new SQLException("Transaction record was not inserted.");
             }
         }
-
         return record;
     }
 

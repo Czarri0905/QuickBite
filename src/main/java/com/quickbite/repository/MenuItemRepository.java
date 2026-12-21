@@ -16,7 +16,8 @@ public class MenuItemRepository {
             "m.NAME AS item_name, " +
             "c.NAME AS category_name, " +
             "m.price, " +
-            "m.available " +
+            "m.available, " +
+            "m.image_path " +
             "FROM menu_item m " +
             "JOIN category c ON m.category_id = c.category_id ";
 
@@ -27,6 +28,7 @@ public class MenuItemRepository {
         item.setCategory(rs.getString("category_name"));
         item.setPrice(rs.getDouble("price"));
         item.setAvailability(rs.getInt("available") == 1);
+        item.setImagePath(rs.getString("image_path"));
         return item;
     }
 
@@ -62,6 +64,38 @@ public class MenuItemRepository {
         }
 
         return availableItems;
+    }
+
+    /** Returns top-selling available menu items ordered by total quantity sold in order_item. */
+    public List<MenuItem> findBestSellers(int limit) {
+        String query = "SELECT m.item_id AS item_id, " +
+                "m.NAME AS item_name, " +
+                "c.NAME AS category_name, " +
+                "m.price, " +
+                "m.available, " +
+                "m.image_path, " +
+                "SUM(oi.quantity) AS total_sold " +
+                "FROM order_item oi " +
+                "JOIN menu_item m ON oi.item_id = m.item_id " +
+                "JOIN category c ON m.category_id = c.category_id " +
+                "WHERE m.available = 1 " +
+                "GROUP BY m.item_id, m.NAME, c.NAME, m.price, m.available, m.image_path " +
+                "ORDER BY total_sold DESC, m.item_id ASC " +
+                "LIMIT ?";
+
+        List<MenuItem> bestSellers = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(query)) {
+            pst.setInt(1, Math.max(1, limit));
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    bestSellers.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return bestSellers;
     }
 
     public MenuItem findById(int itemId) {
@@ -105,7 +139,7 @@ public class MenuItemRepository {
     }
 
     public MenuItem save(MenuItem item, int categoryID) {
-        String sql = "INSERT INTO menu_item (NAME, category_id, price, available) VALUES (?, ?, ?, ?)";
+        String sql = "INSERT INTO menu_item (NAME, category_id, price, available, image_path) VALUES (?, ?, ?, ?, ?)";
 
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -113,6 +147,7 @@ public class MenuItemRepository {
             pst.setInt(2, categoryID);
             pst.setDouble(3, item.getPrice());
             pst.setInt(4, item.isAvailable() ? 1 : 0);
+            pst.setString(5, item.getImagePath());
 
             int rowsAffected = pst.executeUpdate();
             if (rowsAffected > 0) {
@@ -129,14 +164,15 @@ public class MenuItemRepository {
     }
 
     public boolean update(MenuItem item, int categoryID) {
-        String sql = "UPDATE menu_item SET NAME = ?, category_id = ?, price = ?, available = ? WHERE item_id = ?;";
+        String sql = "UPDATE menu_item SET NAME = ?, category_id = ?, price = ?, available = ?, image_path = ? WHERE item_id = ?;";
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setString(1, item.getName());
             pst.setInt(2, categoryID);
             pst.setDouble(3, item.getPrice());
             pst.setInt(4, item.isAvailable() ? 1 : 0);
-            pst.setInt(5, item.getItemId());
+            pst.setString(5, item.getImagePath());
+            pst.setInt(6, item.getItemId());
 
             int rowsAffected = pst.executeUpdate();
             return rowsAffected > 0;

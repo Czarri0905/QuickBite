@@ -35,16 +35,21 @@ public class OrderItemRepository {
                 rs.getString("size"),
                 rs.getString("remarks"));
         orderItem.setOrderItemId(rs.getInt("order_item_id"));
-        orderItem.setUnitPrice(rs.getDouble("unit_price"));
+        orderItem.setUnitPrice(rs.getBigDecimal("unit_price"));
         return orderItem;
     }
 
     public int save(int orderNo, OrderItem orderItem) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            return save(orderNo, orderItem, conn);
+        }
+    }
+
+    /** Saves an order item using an existing JDBC connection for transaction support. */
+    public int save(int orderNo, OrderItem orderItem, Connection conn) throws SQLException {
         String sql = "INSERT INTO order_item(order_no, item_id, quantity, size, remarks, unit_price) VALUES(?, ?, ?, ?, ?, ?)";
 
-        try (Connection conn = DatabaseConnection.getConnection();
-                PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-
+        try (PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             MenuItem item = orderItem.getItem();
 
             pst.setInt(1, orderNo);
@@ -52,7 +57,7 @@ public class OrderItemRepository {
             pst.setInt(3, orderItem.getQuantity());
             pst.setString(4, orderItem.getSize());
             pst.setString(5, orderItem.getRemarks());
-            pst.setDouble(6, orderItem.getUnitPrice());
+            pst.setBigDecimal(6, orderItem.getUnitPrice());
 
             if (pst.executeUpdate() > 0) {
                 try (ResultSet rs = pst.getGeneratedKeys()) {
@@ -68,18 +73,24 @@ public class OrderItemRepository {
     }
 
     public void addAddons(int orderItemId, AddOn addOn) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            addAddons(orderItemId, addOn, conn);
+        }
+    }
+
+    /** Saves an order item add-on using an existing JDBC connection for transaction support. */
+    public void addAddons(int orderItemId, AddOn addOn, Connection conn) throws SQLException {
         String sql = "INSERT INTO order_item_addon(order_item_id, addon_id, extra_price) " +
                 "SELECT ?, addon_id, ? FROM add_on WHERE NAME = ?";
 
-        try (Connection conn = DatabaseConnection.getConnection();
-                PreparedStatement pst = conn.prepareStatement(sql)) {
-
+        try (PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setInt(1, orderItemId);
             pst.setDouble(2, addOn.getPrice());
             pst.setString(3, addOn.getName());
 
             if (pst.executeUpdate() == 0) {
-                throw new SQLException("Failed to add addon for order item ID: " + orderItemId);
+                throw new SQLException("Failed to add addon '" + addOn.getName()
+                        + "' for order item ID: " + orderItemId);
             }
         }
     }
@@ -109,19 +120,28 @@ public class OrderItemRepository {
                 PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setInt(1, orderNo);
             try (ResultSet rs = pst.executeQuery()) {
-                while (rs.next())
+                while (rs.next()) {
                     orderItems.add(mapRowToOrderItem(rs));
+                }
             }
         }
         return orderItems;
     }
 
     public void saveAll(int orderNo, List<OrderItem> items) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            saveAll(orderNo, items, conn);
+        }
+    }
+
+    /** Saves all order items and their add-ons within an existing JDBC transaction. */
+    public void saveAll(int orderNo, List<OrderItem> items, Connection conn) throws SQLException {
         for (OrderItem orderItem : items) {
-            int orderItemId = this.save(orderNo, orderItem);
+            int orderItemId = this.save(orderNo, orderItem, conn);
             if (orderItem.hasAddOn()) {
-                for (AddOn addOn : orderItem.getAddOns())
-                    this.addAddons(orderItemId, addOn);
+                for (AddOn addOn : orderItem.getAddOns()) {
+                    this.addAddons(orderItemId, addOn, conn);
+                }
             }
         }
     }

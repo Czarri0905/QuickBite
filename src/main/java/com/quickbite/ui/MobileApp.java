@@ -1,6 +1,7 @@
 package com.quickbite.ui;
 
 import java.awt.*;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -18,12 +19,14 @@ import com.quickbite.model.MenuItem;
 import com.quickbite.model.Order;
 import com.quickbite.model.OrderItem;
 import com.quickbite.model.TransactionRecord;
+import com.quickbite.model.User;
 import com.quickbite.model.enums.OrderStatus;
 import com.quickbite.report.SalesReport;
 import com.quickbite.repository.DatabaseConnection;
 import com.quickbite.repository.OrderItemRepository;
 import com.quickbite.repository.OrderRepository;
 import com.quickbite.repository.PaymentRepository;
+import com.quickbite.repository.TransactionRecordRepository;
 import com.quickbite.service.KitchenQueue;
 import com.quickbite.service.MenuCatalog;
 import com.quickbite.service.Payment;
@@ -66,8 +69,10 @@ public class MobileApp extends JFrame {
     private final OrderRepository orderRepository = new OrderRepository();
     private final OrderItemRepository orderItemRepository = new OrderItemRepository();
     private final PaymentRepository paymentRepository = new PaymentRepository();
+    private final TransactionRecordRepository transactionRecordRepository = new TransactionRecordRepository();
 
     // Session & Order State
+    private User currentUser;
     private String userName = AppConfig.GUEST_NAME;
     private String userEmail = AppConfig.GUEST_EMAIL;
     private String language = AppConfig.SUPPORTED_LANGUAGES.get(0);
@@ -81,8 +86,8 @@ public class MobileApp extends JFrame {
     // Screens
     private final Login loginScreen;
     private final OrderTypePanel homeScreen;
-    private final uiMenu menuScreen;
-    private final uiPayment cartScreen;
+    private final MenuUI menuScreen;
+    private final PaymentUI cartScreen;
     private final ProfilePanel profileScreen;
 
     public static class ReceiptRecord {
@@ -126,8 +131,8 @@ public class MobileApp extends JFrame {
         // Initialize screens
         loginScreen = new Login(this);
         homeScreen = new OrderTypePanel(this);
-        menuScreen = new uiMenu(this);
-        cartScreen = new uiPayment(this);
+        menuScreen = new MenuUI(this);
+        cartScreen = new PaymentUI(this);
         profileScreen = new ProfilePanel(this);
 
         screenContainer.setBackground(Design.BACKGROUND);
@@ -149,8 +154,10 @@ public class MobileApp extends JFrame {
 
     private static TableManager createTableManager() {
         TableManager manager = new TableManager();
-        for (DiningTable table : AppConfig.createDefaultTables()) {
-            manager.addTable(table);
+        if (!manager.loadFromDatabase()) {
+            for (DiningTable table : AppConfig.createDefaultTables()) {
+                manager.addTable(table);
+            }
         }
         return manager;
     }
@@ -253,7 +260,17 @@ public class MobileApp extends JFrame {
 
     // Session & Localization helpers
 
+    public void signIn(User user) {
+        this.currentUser = user;
+        this.userName = (user == null || user.getFullName() == null || user.getFullName().isBlank())
+                ? AppConfig.GUEST_NAME : user.getFullName().trim();
+        this.userEmail = (user == null || user.getEmail() == null || user.getEmail().isBlank())
+                ? AppConfig.GUEST_EMAIL : user.getEmail().trim();
+        navigateTo(SCREEN_HOME);
+    }
+
     public void signIn(String name, String email) {
+        this.currentUser = null;
         this.userName = (name == null || name.isBlank()) ? AppConfig.GUEST_NAME : name.trim();
         this.userEmail = (email == null || email.isBlank()) ? AppConfig.GUEST_EMAIL : email.trim();
         navigateTo(SCREEN_HOME);
@@ -261,11 +278,16 @@ public class MobileApp extends JFrame {
 
     public void signOut() {
         clearCart();
+        this.currentUser = null;
         this.userName = AppConfig.GUEST_NAME;
         this.userEmail = AppConfig.GUEST_EMAIL;
         this.selectedTable = null;
         loginScreen.resetFields();
         navigateTo(SCREEN_LOGIN);
+    }
+
+    public User getCurrentUser() {
+        return currentUser;
     }
 
     public String getUserName() {
@@ -356,7 +378,7 @@ public class MobileApp extends JFrame {
         double extra = size != null ? size.extraPrice() : 0.0;
 
         OrderItem oi = new OrderItem(item, qty, sizeLabel, remarks == null ? "" : remarks);
-        oi.setUnitPrice(item.getPrice() + extra);
+        oi.setUnitPrice(java.math.BigDecimal.valueOf(item.getPrice() + extra));
         if (addOns != null) {
             for (AddOn addOn : addOns) {
                 oi.addAddOn(addOn);
@@ -437,11 +459,33 @@ public class MobileApp extends JFrame {
     }
 
     public double getCartTotal() {
-        return currentOrder.computeTotal();
+        return currentOrder.computeTotal().doubleValue();
     }
 
     public ReceiptRecord completeOrder(String paymentMethod, Payment payment) {
         Order placedOrder = currentOrder;
+        if (currentUser != null) {
+            placedOrder.setUserId(currentUser.getUserId());
+        } else if (DatabaseConnection.isConfigured()) {
+            JOptionPane.showMessageDialog(this,
+                    "Please sign in with a registered account to place an order.",
+                    "Sign In Required",
+                    JOptionPane.WARNING_MESSAGE);
+            return null;
+        }
+
+        if (DatabaseConnection.isConfigured() && payment != null) {
+            try {
+                persistOrderTransaction(placedOrder, payment);
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(this,
+                        "Order could not be saved and was rolled back:\n" + ex.getMessage(),
+                        "Order Save Failed",
+                        JOptionPane.ERROR_MESSAGE);
+                return null;
+            }
+        }
+
         if (AppConfig.ORDER_TYPE_DINE_IN.equals(orderType) && selectedTable != null) {
             try {
                 tableManager.assignTable(placedOrder, selectedTable, partySize);
@@ -457,8 +501,6 @@ public class MobileApp extends JFrame {
         kitchenQueue.receiveOrder(placedOrder);
         salesReport.recordOrder(placedOrder, txn);
 
-        persistOrderIfDatabaseAvailable(placedOrder, payment);
-
         ReceiptRecord rec = new ReceiptRecord(
                 placedOrder,
                 txn,
@@ -473,17 +515,30 @@ public class MobileApp extends JFrame {
         return rec;
     }
 
-    private void persistOrderIfDatabaseAvailable(Order order, Payment payment) {
-        if (!DatabaseConnection.isConfigured() || payment == null) {
-            return;
-        }
-        try {
-            Order saved = orderRepository.save(order);
-            orderItemRepository.saveAll(saved.getOrderNo(), order.getItems());
-            payment.setAmount(order.computeTotal());
-            paymentRepository.saveForOrder(saved.getOrderNo(), payment);
-        } catch (SQLException ignored) {
-            // Continue in-memory if MySQL server is not running
+    /**
+     * Saves the order, its items/add-ons, and the payment inside one JDBC transaction.
+     * If any step fails, the entire order is rolled back so the database stays consistent.
+     */
+    private void persistOrderTransaction(Order order, Payment payment) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                Order saved = orderRepository.save(order, conn);
+                orderItemRepository.saveAll(saved.getOrderNo(), order.getItems(), conn);
+                payment.setAmount(order.computeTotal());
+                paymentRepository.saveForOrder(saved.getOrderNo(), order.getUserId(), payment, conn);
+                transactionRecordRepository.save(saved.getOrderNo(), saved.checkout(), conn);
+                conn.commit();
+            } catch (SQLException | RuntimeException ex) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackEx) {
+                    ex.addSuppressed(rollbackEx);
+                }
+                throw ex;
+            } finally {
+                conn.setAutoCommit(true);
+            }
         }
     }
 
@@ -491,14 +546,24 @@ public class MobileApp extends JFrame {
         if (order == null) {
             return;
         }
+        OrderStatus previous = order.getStatus();
         order.advanceStatus();
+        if (DatabaseConnection.isConfigured()) {
+            try {
+                orderRepository.updateStatus(order.getOrderNo(), order.getStatus());
+            } catch (SQLException ex) {
+                order.setStatus(previous);
+                JOptionPane.showMessageDialog(this,
+                        "Could not update order status:\n" + ex.getMessage(),
+                        "Database Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+        }
         if (order.getStatus() == OrderStatus.READY) {
             kitchenQueue.markReady(order);
         } else if (order.getStatus() == OrderStatus.COMPLETED && order.getTable() != null) {
             order.getTable().release();
-        }
-        if (DatabaseConnection.isConfigured()) {
-            orderRepository.updateStatus(order.getOrderNo(), order.getStatus());
         }
     }
 

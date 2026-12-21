@@ -1,5 +1,7 @@
 package com.quickbite.model;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,7 +11,7 @@ public class OrderItem {
     private MenuItem item;
     private String size;
     private String remarks;
-    private double unitPrice;
+    private BigDecimal unitPrice;
     private List<AddOn> addOns = new ArrayList<>();
 
     public OrderItem(MenuItem item, int quantity, String size, String remarks) {
@@ -17,7 +19,13 @@ public class OrderItem {
         this.quantity = quantity;
         this.size = size;
         this.remarks = remarks;
-        unitPrice = (item != null) ? item.getPrice() : 0.0; // Initialize unitPrice with the price of the MenuItem
+        this.unitPrice = (item != null)
+                ? money(BigDecimal.valueOf(item.getPrice()))
+                : money(BigDecimal.ZERO);
+    }
+
+    private static BigDecimal money(BigDecimal value) {
+        return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP);
     }
 
     public void setOrderItemId(int orderItemId) {
@@ -36,12 +44,12 @@ public class OrderItem {
         return item;
     }
 
-    public double getSubtotal() {
-        double addonsTotal = 0;
+    public BigDecimal getSubtotal() {
+        BigDecimal addonsTotal = BigDecimal.ZERO;
         for (AddOn addOn : addOns) {
-            addonsTotal += addOn.getPrice();
+            addonsTotal = addonsTotal.add(BigDecimal.valueOf(addOn.getPrice()));
         }
-        return (unitPrice + addonsTotal) * quantity;
+        return money(unitPrice.add(addonsTotal).multiply(BigDecimal.valueOf(quantity)));
     }
 
     public int getQuantity() {
@@ -68,11 +76,11 @@ public class OrderItem {
         return remarks;
     }
 
-    public void setUnitPrice(double unitPrice) {
-        this.unitPrice = unitPrice;
+    public void setUnitPrice(BigDecimal unitPrice) {
+        this.unitPrice = money(unitPrice);
     }
 
-    public double getUnitPrice() {
+    public BigDecimal getUnitPrice() {
         return unitPrice;
     }
 

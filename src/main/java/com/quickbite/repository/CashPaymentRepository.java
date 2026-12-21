@@ -3,6 +3,7 @@ package com.quickbite.repository;
 import com.quickbite.service.CashPayment;
 import com.quickbite.service.Payment;
 
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -13,12 +14,12 @@ public class CashPaymentRepository {
     private static final String BASE_STRING = "SELECT payment_id, amount_tendered, " +
             "change_given FROM cash_payment ";
 
-    public void save(int paymentId, CashPayment cashPayment, Connection conn, double amount) throws SQLException {
+    public void save(int paymentId, CashPayment cashPayment, Connection conn, BigDecimal amount) throws SQLException {
         String sql = "INSERT INTO cash_payment VALUES(?,?,?)";
 
         try (PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setInt(1, paymentId);
-            pst.setDouble(2, cashPayment.getAmountTendered());
+            pst.setBigDecimal(2, cashPayment.getAmountTendered());
             pst.setBigDecimal(3, cashPayment.getChange(amount));
             pst.executeLargeUpdate();
         }
@@ -33,7 +34,7 @@ public class CashPaymentRepository {
 
             try (ResultSet rs = pst.executeQuery()) {
                 if (rs.next()) {
-                    cashPayment = new CashPayment(rs.getDouble("amount_tendered"));
+                    cashPayment = new CashPayment(rs.getBigDecimal("amount_tendered"));
                     return cashPayment;
                 }
             }

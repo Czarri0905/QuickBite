@@ -1,18 +1,23 @@
 package com.quickbite.service;
 
-public class EWalletPayment extends Payment {
-    private String provider;
-    private String referenceNo;
-    private double balance;
+import java.math.BigDecimal;
+import java.util.regex.Pattern;
 
-    public EWalletPayment(String provider, String referenceNo, double balance) {
+public class EWalletPayment extends Payment {
+    private static final Pattern REFERENCE_PATTERN = Pattern.compile("^[A-Za-z0-9]{6,20}$");
+
+    private final String provider;
+    private final String referenceNo;
+    private final BigDecimal balance;
+
+    public EWalletPayment(String provider, String referenceNo, BigDecimal balance) {
         this.provider = provider;
-        this.referenceNo = referenceNo;
-        this.balance = balance; //for class demonstration only
+        this.referenceNo = referenceNo != null ? referenceNo.trim() : null;
+        this.balance = balance != null ? money(balance) : null;
     }
 
     public EWalletPayment(String provider, String referenceNo) {
-        this(provider, referenceNo, Double.MAX_VALUE);
+        this(provider, referenceNo, null);
     }
 
     public String getProvider() {
@@ -23,21 +28,30 @@ public class EWalletPayment extends Payment {
         return referenceNo;
     }
 
+    public BigDecimal getBalance() {
+        return balance;
+    }
+
+    public static boolean isValidReferenceNo(String referenceNo) {
+        return referenceNo != null && REFERENCE_PATTERN.matcher(referenceNo.trim()).matches();
+    }
+
     @Override
-    public boolean process(double amount) {
-        if (provider == null || referenceNo == null) {
+    public boolean process(BigDecimal amount) {
+        if (provider == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             return false;
         }
-        boolean providerAccepted = provider.equalsIgnoreCase("Gcash")
+        boolean providerAccepted = provider.equalsIgnoreCase("GCash")
                 || provider.equalsIgnoreCase("Maya")
                 || provider.equalsIgnoreCase("GrabPay");
-        boolean referenceProvided = !referenceNo.trim().isEmpty();
+        boolean referenceValid = isValidReferenceNo(referenceNo);
+        boolean sufficientBalance = balance == null || balance.compareTo(money(amount)) >= 0;
 
-        return providerAccepted && referenceProvided && balance >= amount;
+        return providerAccepted && referenceValid && sufficientBalance;
     }
+
     @Override
-    public String getReceiptLine(double amount) {
-        // Implement logic to generate a receipt line for the e-wallet payment
+    public String getReceiptLine(BigDecimal amount) {
         return "E-Wallet Payment - Provider: " + provider + ", Reference No: " + referenceNo;
     }
 }

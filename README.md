@@ -14,4 +14,5 @@ Developed by: Prince Eco F. Barlisan, Alexis John C. Parba, and Cedji B. Teoxon
    - Create a database named `quickbite` (if not created automatically by the script) and execute `QuickBite Database.sql`.
 3. **Configure your local credentials**
    - In the root `QuickBite` folder, duplicate `db.properties.example` and rename the copy to `db.properties`.
-   - Open `db.properties` and update `db.username` and `db.password` to match your own local MySQL installation (for example, `root` and `""` on XAMPP, or your custom root password).
+   - Importing `QuickBite Database.sql` creates a dedicated least-privilege MySQL user (`quickbite_app` / `quickbite123`) scoped only to the `quickbite` database, so everyone on the team can connect without using `root`.
+   - Change the password in both MySQL and `db.properties` for any non-local deployment.

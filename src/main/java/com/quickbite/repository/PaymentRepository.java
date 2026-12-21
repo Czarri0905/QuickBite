@@ -27,14 +27,14 @@ public class PaymentRepository {
         String paymentType = rs.getString("payment_type");
         Payment payment = switch (paymentType) {
 
-            case "CASH" -> new CashPayment(rs.getDouble("amount_tendered"));
+            case "CASH" -> new CashPayment(rs.getBigDecimal("amount_tendered"));
 
             case "EWALLET" -> new EWalletPayment(rs.getString("provider"), rs.getString("reference_no"));
 
             default -> throw new SQLException("Unknown payment type");
         };
         payment.setPaymentId(rs.getInt("payment_id"));
-        payment.setAmount(rs.getDouble("amount"));
+        payment.setAmount(rs.getBigDecimal("amount"));
         return payment;
     }
 
@@ -44,52 +44,13 @@ public class PaymentRepository {
     }
 
     public int saveForOrder(int orderNo, int userId, Payment payment) throws SQLException {
-        String sql = "INSERT INTO payment(user_id, order_no, payment_type, amount) VALUES(?,?,?,?)";
-
         try (Connection conn = DatabaseConnection.getConnection()) {
             conn.setAutoCommit(false);
 
             try {
-                int paymentId;
-
-                try (PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-
-                    String paymentType = "";
-
-                    if (payment instanceof CashPayment)
-                        paymentType = "CASH";
-                    else if (payment instanceof EWalletPayment)
-                        paymentType = "EWALLET";
-                    else
-                        throw new IllegalArgumentException(
-                                "Unsupported payment type: " + payment.getClass().getName());
-
-                    pst.setInt(1, userId);
-                    pst.setInt(2, orderNo);
-                    pst.setString(3, paymentType);
-                    pst.setDouble(4, payment.getAmount());
-
-                    if (pst.executeUpdate() != 1) {
-                        throw new SQLException("Payment row was not inserted.");
-                    }
-                    try (ResultSet key = pst.getGeneratedKeys()) {
-                        if (!key.next())
-                            throw new SQLException("No payment ID was generated.");
-
-                        paymentId = key.getInt(1);
-                    }
-                }
-
-                if (payment instanceof CashPayment cash) {
-                    cashPayments.save(paymentId, cash, conn, payment.getAmount());
-                } else if (payment instanceof EWalletPayment eWallet) {
-                    eWalletPayments.save(paymentId, eWallet, conn);
-                }
-
+                int paymentId = saveForOrder(orderNo, userId, payment, conn);
                 conn.commit();
-                payment.setPaymentId(paymentId);
                 return paymentId;
-
             } catch (SQLException | RuntimeException e) {
                 try {
                     conn.rollback();
@@ -99,6 +60,48 @@ public class PaymentRepository {
                 throw e;
             }
         }
+    }
+
+    /** Saves a payment and its subtype row using an existing JDBC connection for transaction support. */
+    public int saveForOrder(int orderNo, int userId, Payment payment, Connection conn) throws SQLException {
+        String sql = "INSERT INTO payment(user_id, order_no, payment_type, amount) VALUES(?,?,?,?)";
+        int paymentId;
+
+        try (PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            String paymentType;
+            if (payment instanceof CashPayment) {
+                paymentType = "CASH";
+            } else if (payment instanceof EWalletPayment) {
+                paymentType = "EWALLET";
+            } else {
+                throw new IllegalArgumentException(
+                        "Unsupported payment type: " + payment.getClass().getName());
+            }
+
+            pst.setInt(1, userId);
+            pst.setInt(2, orderNo);
+            pst.setString(3, paymentType);
+            pst.setBigDecimal(4, payment.getAmount());
+
+            if (pst.executeUpdate() != 1) {
+                throw new SQLException("Payment row was not inserted.");
+            }
+            try (ResultSet key = pst.getGeneratedKeys()) {
+                if (!key.next()) {
+                    throw new SQLException("No payment ID was generated.");
+                }
+                paymentId = key.getInt(1);
+            }
+        }
+
+        if (payment instanceof CashPayment cash) {
+            cashPayments.save(paymentId, cash, conn, payment.getAmount());
+        } else if (payment instanceof EWalletPayment eWallet) {
+            eWalletPayments.save(paymentId, eWallet, conn);
+        }
+
+        payment.setPaymentId(paymentId);
+        return paymentId;
     }
 
     public Payment findByOrderNo(int orderNo) throws SQLException {

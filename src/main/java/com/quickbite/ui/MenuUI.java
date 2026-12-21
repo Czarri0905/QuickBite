@@ -15,7 +15,7 @@ import com.quickbite.model.MenuItem;
 import com.quickbite.service.MenuCatalog;
 
 /** Mobile food menu screen with search, data-driven category chips, customization, and floating cart bar. */
-class uiMenu extends JPanel {
+class MenuUI extends JPanel {
 
     private final MobileApp app;
 
@@ -28,7 +28,7 @@ class uiMenu extends JPanel {
     private final JPanel floatingCartBar = new JPanel(new BorderLayout(10, 0));
     private final JLabel cartSummaryLabel = Design.createLeftLabel("0 items • PHP 0.00", Font.BOLD, 14, Color.WHITE);
 
-    uiMenu(MobileApp app) {
+    MenuUI(MobileApp app) {
         this.app = app;
         setLayout(new BorderLayout(0, 10));
         setBackground(Design.BACKGROUND);
@@ -148,6 +148,26 @@ class uiMenu extends JPanel {
         menuList.removeAll();
         MenuCatalog catalog = app.getMenuCatalog();
         List<MenuItem> filtered = catalog.filter(selectedCategory, searchQuery);
+
+        if ("All".equalsIgnoreCase(selectedCategory) && searchQuery.isEmpty()) {
+            List<MenuItem> bestSellers = catalog.getBestSellers(3);
+            if (!bestSellers.isEmpty()) {
+                JLabel bestTitle = Design.createLeftLabel("Best-Selling Items", Font.BOLD, 16, Design.NAVY);
+                bestTitle.setBorder(new EmptyBorder(4, 2, 6, 2));
+                bestTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+                menuList.add(bestTitle);
+
+                for (MenuItem item : bestSellers) {
+                    menuList.add(buildMenuItemCard(item, catalog));
+                    menuList.add(Box.createVerticalStrut(10));
+                }
+
+                JLabel allTitle = Design.createLeftLabel("All Menu Items", Font.BOLD, 16, Design.NAVY);
+                allTitle.setBorder(new EmptyBorder(8, 2, 6, 2));
+                allTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+                menuList.add(allTitle);
+            }
+        }
 
         for (MenuItem item : filtered) {
             menuList.add(buildMenuItemCard(item, catalog));

@@ -16,7 +16,7 @@ import com.quickbite.service.Payment;
 import com.quickbite.ui.MobileApp.ReceiptRecord;
 
 /** Mobile Cart, Checkout, and Digital Receipt screen. */
-public class uiPayment extends JPanel {
+public class PaymentUI extends JPanel {
 
     private final MobileApp app;
     private final CardLayout viewCards = new CardLayout();
@@ -44,7 +44,7 @@ public class uiPayment extends JPanel {
     private final JLabel receiptLine = Design.createLabel("", Font.PLAIN, 12, Design.NAVY);
     private final JLabel receiptPrep = Design.createLabel("", Font.BOLD, 12, Design.SUCCESS);
 
-    public uiPayment(MobileApp app) {
+    public PaymentUI(MobileApp app) {
         this.app = app;
         setLayout(new BorderLayout());
         setBackground(Design.BACKGROUND);
@@ -229,34 +229,34 @@ public class uiPayment extends JPanel {
 
     private void processCheckout() {
         Order order = app.getCurrentOrder();
-        double total = order.computeTotal();
+        java.math.BigDecimal total = order.computeTotal();
         String methodSummary;
         Payment payment;
 
         if (!useEWallet) {
             String raw = cashTenderedField.getText().trim();
-            double tendered;
+            java.math.BigDecimal tendered;
             try {
-                tendered = raw.isEmpty() ? total : Double.parseDouble(raw);
+                tendered = raw.isEmpty() ? total : new java.math.BigDecimal(raw);
             } catch (NumberFormatException ex) {
                 payErrorLabel.setText("Enter a valid cash amount.");
                 return;
             }
             CashPayment cash = new CashPayment(tendered);
             if (!cash.process(total)) {
-                payErrorLabel.setText("Cash must be at least " + Design.formatPrice(total));
+                payErrorLabel.setText("Cash must be at least " + Design.formatPrice(total.doubleValue()));
                 return;
             }
             payment = cash;
-            methodSummary = String.format("Cash (Change: %s)", Design.formatPrice(cash.getChange(total)));
+            methodSummary = String.format("Cash (Change: %s)", Design.formatPrice(cash.getChange(total).doubleValue()));
         } else {
             String provider = (String) providerCombo.getSelectedItem();
             String ref = referenceField.getText().trim();
-            if (ref.isEmpty()) {
-                payErrorLabel.setText("Enter your " + provider + " reference number.");
+            if (!EWalletPayment.isValidReferenceNo(ref)) {
+                payErrorLabel.setText("Enter a valid " + provider + " reference (6-20 alphanumeric chars).");
                 return;
             }
-            EWalletPayment wallet = new EWalletPayment(provider, ref, total + 1000.0);
+            EWalletPayment wallet = new EWalletPayment(provider, ref);
             if (!wallet.process(total)) {
                 payErrorLabel.setText("E-Wallet payment validation failed.");
                 return;
@@ -265,11 +265,14 @@ public class uiPayment extends JPanel {
             methodSummary = provider + " (Ref: " + ref + ")";
         }
 
+        ReceiptRecord rec = app.completeOrder(methodSummary, payment);
+        if (rec == null) {
+            return;
+        }
         payErrorLabel.setText(" ");
         cashTenderedField.setText("");
         referenceField.setText("");
 
-        ReceiptRecord rec = app.completeOrder(methodSummary, payment);
         receiptOrderNo.setText("Order #" + rec.orderNo);
         String tablePart = rec.tableNo != null ? " • Table " + rec.tableNo : "";
         receiptMeta.setText(rec.orderType + tablePart + " • " + rec.itemCount + " items • " + rec.txnId);
@@ -323,7 +326,8 @@ public class uiPayment extends JPanel {
         }
 
         info.add(Box.createVerticalStrut(3));
-        info.add(Design.createLeftLabel(Design.formatPrice(orderItem.getSubtotal()), Font.BOLD, 13, Design.ORANGE));
+        info.add(Design.createLeftLabel(
+                Design.formatPrice(orderItem.getSubtotal().doubleValue()), Font.BOLD, 13, Design.ORANGE));
 
         JPanel stepper = Design.createQuantityStepper(
                 orderItem.getQuantity(),

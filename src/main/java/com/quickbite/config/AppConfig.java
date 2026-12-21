@@ -33,13 +33,9 @@ public final class AppConfig {
     public static final int INITIAL_ORDER_NO = 101;
     public static final int AVG_PREP_MINUTES_PER_ITEM = 5;
 
-    // Default Guest & Demo Account
+    // Default Guest Account
     public static final String GUEST_NAME = "Guest";
     public static final String GUEST_EMAIL = "guest@quickbite.app";
-    public static final String DEMO_USERNAME = "demo";
-    public static final String DEMO_PASSWORD = "1234";
-    public static final String DEMO_FULL_NAME = "Cedji";
-    public static final String DEMO_EMAIL = "demo@quickbite.app";
 
     // Categories & Options
     public static final List<String> MENU_CATEGORIES = List.of(
@@ -71,13 +67,11 @@ public final class AppConfig {
             new AddOn("Egg", 20.00));
 
     public static List<DiningTable> createDefaultTables() {
-        DiningTable t4 = new DiningTable(4, 4);
-        t4.occupy();
         return List.of(
                 new DiningTable(1, 2),
                 new DiningTable(2, 2),
                 new DiningTable(3, 4),
-                t4,
+                new DiningTable(4, 4),
                 new DiningTable(5, 6),
                 new DiningTable(6, 8));
     }

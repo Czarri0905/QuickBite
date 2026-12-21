@@ -41,9 +41,8 @@ public class OrderRepository {
         return newOrder;
     }
 
-    public List<Order> findAll() {
+    public List<Order> findAll() throws SQLException {
         String sql = BASE_STRING;
-
         List<Order> allOrders = new ArrayList<>();
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -52,28 +51,25 @@ public class OrderRepository {
             while (rs.next()) {
                 allOrders.add(mapRow(rs));
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
         return allOrders;
     }
 
-    public Order findByOrderNo(int orderNo) {
+    public Order findByOrderNo(int orderNo) throws SQLException {
         String sql = BASE_STRING + "WHERE o.order_no = ?";
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setInt(1, orderNo);
             try (ResultSet rs = pst.executeQuery()) {
-                if (rs.next())
+                if (rs.next()) {
                     return mapRow(rs);
+                }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
         return null;
     }
 
-    public List<Order> findByStatus(OrderStatus status) {
+    public List<Order> findByStatus(OrderStatus status) throws SQLException {
         String sql = BASE_STRING + "WHERE o.status = ? ORDER BY o.created_at ASC, o.order_no ASC";
         List<Order> ordersByStatus = new ArrayList<>();
         try (Connection conn = DatabaseConnection.getConnection();
@@ -84,13 +80,11 @@ public class OrderRepository {
                     ordersByStatus.add(mapRow(rs));
                 }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
         return ordersByStatus;
     }
 
-    public List<Order> findByTableNo(int tableNo) {
+    public List<Order> findByTableNo(int tableNo) throws SQLException {
         String sql = BASE_STRING + "WHERE o.table_no = ? ORDER BY o.created_at ASC, o.order_no ASC";
         List<Order> ordersByTable = new ArrayList<>();
         try (Connection conn = DatabaseConnection.getConnection();
@@ -101,13 +95,11 @@ public class OrderRepository {
                     ordersByTable.add(mapRow(rs));
                 }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
         return ordersByTable;
     }
 
-    public List<Order> findByUserId(int userId) {
+    public List<Order> findByUserId(int userId) throws SQLException {
         String sql = BASE_STRING + "WHERE o.user_id = ? ORDER BY o.created_at DESC, o.order_no DESC";
         List<Order> ordersByUser = new ArrayList<>();
         try (Connection conn = DatabaseConnection.getConnection();
@@ -118,48 +110,52 @@ public class OrderRepository {
                     ordersByUser.add(mapRow(rs));
                 }
             }
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
         return ordersByUser;
     }
 
     public Order save(Order order) throws SQLException {
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            return save(order, conn);
+        }
+    }
+
+    /** Saves an order using an existing JDBC connection so callers can wrap it in a transaction. */
+    public Order save(Order order, Connection conn) throws SQLException {
         String sql = "INSERT INTO orders (user_id, order_type, status, table_no) VALUES (?, ?, ?, ?)";
-        try (Connection conn = DatabaseConnection.getConnection();
-                PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+        try (PreparedStatement pst = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             pst.setInt(1, order.getUserId());
             pst.setString(2, order.getOrderType());
             pst.setString(3, order.getStatus().name());
 
-            if (order.getTable() == null)
+            if (order.getTable() == null) {
                 pst.setNull(4, Types.INTEGER);
-            else
+            } else {
                 pst.setInt(4, order.getTable().getTableNo());
+            }
 
-            if (pst.executeUpdate() != 1)
+            if (pst.executeUpdate() != 1) {
                 throw new SQLException("Creating order failed, no rows affected.");
+            }
 
             try (ResultSet generateKeys = pst.getGeneratedKeys()) {
-                if (generateKeys.next())
+                if (generateKeys.next()) {
                     order.setOrderNo(generateKeys.getInt(1));
-                else
+                } else {
                     throw new SQLException("Creating order failed, no ID obtained.");
+                }
             }
         }
         return order;
     }
 
-    public boolean updateStatus(int orderNo, OrderStatus newStatus) {
+    public boolean updateStatus(int orderNo, OrderStatus newStatus) throws SQLException {
         String sql = "UPDATE orders SET status = ? WHERE order_no = ?";
         try (Connection conn = DatabaseConnection.getConnection();
                 PreparedStatement pst = conn.prepareStatement(sql)) {
             pst.setString(1, newStatus.name());
             pst.setInt(2, orderNo);
             return pst.executeUpdate() > 0;
-        } catch (SQLException e) {
-            e.printStackTrace();
         }
-        return false;
     }
 }
