@@ -49,8 +49,15 @@ public class CategoryRepository {
         throw new SQLException("No record found matching category ID: " + categoryId);
     }
 
+    public record CategoryItem(int id, String name) {
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
     public List<String> findAll() throws SQLException {
-        String sql = BASE_STRING;
+        String sql = BASE_STRING + "ORDER BY category_id";
         List<String> categoryList = new ArrayList<>();
 
         try (Connection conn = DatabaseConnection.getConnection();
@@ -58,6 +65,20 @@ public class CategoryRepository {
                 ResultSet rs = pst.executeQuery()) {
             while (rs.next()) {
                 categoryList.add(rs.getString("NAME"));
+            }
+            return categoryList;
+        }
+    }
+
+    public List<CategoryItem> findAllWithIds() throws SQLException {
+        String sql = BASE_STRING + "ORDER BY category_id";
+        List<CategoryItem> categoryList = new ArrayList<>();
+
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql);
+                ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                categoryList.add(new CategoryItem(rs.getInt("category_id"), rs.getString("NAME")));
             }
             return categoryList;
         }

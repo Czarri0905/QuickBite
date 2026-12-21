@@ -1,5 +1,8 @@
 package com.quickbite.config;
 
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
 import java.util.List;
 import java.util.Map;
 
@@ -18,12 +21,12 @@ public final class AppConfig {
     public static final String APP_NAME = "QuickBite";
     public static final String APP_TAGLINE = "Fresh Filipino favorites, fast.";
     public static final String CURRENCY_CODE = "PHP";
-    public static final int WINDOW_WIDTH = 420;
-    public static final int WINDOW_HEIGHT = 820;
-    public static final int WINDOW_MIN_WIDTH = 380;
-    public static final int WINDOW_MIN_HEIGHT = 700;
-    public static final int WINDOW_MAX_WIDTH = 480;
-    public static final int WINDOW_MAX_HEIGHT = 960;
+    public static final int WINDOW_WIDTH = 500;
+    public static final int WINDOW_HEIGHT = 860;
+    public static final int WINDOW_MIN_WIDTH = 440;
+    public static final int WINDOW_MIN_HEIGHT = 720;
+    public static final int WINDOW_MAX_WIDTH = 600;
+    public static final int WINDOW_MAX_HEIGHT = 980;
     public static final String FONT_FAMILY = "SansSerif";
     public static final String IMAGE_DIRECTORY = "images";
 
@@ -109,5 +112,63 @@ public final class AppConfig {
     public static String text(String language, String key) {
         Map<String, String> langMap = STRINGS.getOrDefault(language, STRINGS.get("English"));
         return langMap.getOrDefault(key, STRINGS.get("English").getOrDefault(key, key));
+    }
+
+    /** Computes a screen-relative window size clamped to a minimum dimension. */
+    public static Dimension responsiveSize(double widthRatio, double heightRatio, int minW, int minH) {
+        try {
+            Rectangle bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            int w = Math.max(minW, (int) Math.round(bounds.width * widthRatio));
+            int h = Math.max(minH, (int) Math.round(bounds.height * heightRatio));
+            return new Dimension(Math.min(w, bounds.width), Math.min(h, bounds.height));
+        } catch (Exception ignored) {
+            return new Dimension(minW, minH);
+        }
+    }
+
+    /** Computes a mobile-proportioned window size adapted to the current screen. */
+    public static Dimension responsiveMobileSize() {
+        try {
+            Rectangle bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            int h = Math.max(WINDOW_MIN_HEIGHT, Math.min(WINDOW_MAX_HEIGHT, (int) Math.round(bounds.height * 0.90)));
+            int w = Math.max(WINDOW_MIN_WIDTH, Math.min(WINDOW_MAX_WIDTH, (int) Math.round(h * 0.56)));
+            return new Dimension(Math.min(w, bounds.width), Math.min(h, bounds.height));
+        } catch (Exception ignored) {
+            return new Dimension(WINDOW_WIDTH, WINDOW_HEIGHT);
+        }
+    }
+
+    // Staff / Admin Dashboard Configuration
+    public static final int STAFF_MIN_WIDTH = 900;
+    public static final int STAFF_MIN_HEIGHT = 640;
+    public static final String STAFF_TITLE = APP_NAME + " — Staff Dashboard";
+    public static final String[] ORDERS_COLUMNS = { "Order #", "User ID", "Type", "Table", "Status" };
+    public static final String[] MENU_COLUMNS = { "ID", "Name", "Category", "Price (" + CURRENCY_CODE + ")", "Available", "Image Path" };
+    public static final String[] DAILY_SALES_COLUMNS = { "Date", "Transactions", "Total Sales (" + CURRENCY_CODE + ")" };
+    public static final String[] BEST_SELLERS_COLUMNS = { "Item Name", "Units Sold" };
+
+    private static final Map<String, String> STAFF_STRINGS = Map.ofEntries(
+            Map.entry("tab_orders", "Incoming Orders"),
+            Map.entry("tab_menu", "Menu Management"),
+            Map.entry("tab_sales", "Sales Reports & Analytics"),
+            Map.entry("refresh_all", "Refresh All"),
+            Map.entry("close", "Close"),
+            Map.entry("update_status", "Update Status"),
+            Map.entry("new_status", "New Status:"),
+            Map.entry("orders_hint", "Select an order row above to update its status."),
+            Map.entry("filter_menu", "Filter by item name or category..."),
+            Map.entry("add_item", "+ Add Item"),
+            Map.entry("edit_item", "Edit Selected"),
+            Map.entry("delete_item", "Delete Selected"),
+            Map.entry("kpi_orders", "Total Orders"),
+            Map.entry("kpi_revenue", "Total Revenue"),
+            Map.entry("kpi_avg_order", "Average Order Value"),
+            Map.entry("chart_daily", "Daily Revenue Trend"),
+            Map.entry("chart_best", "Top Best Sellers"),
+            Map.entry("table_daily", "Daily Sales Breakdown"),
+            Map.entry("table_best", "Best Sellers Breakdown"));
+
+    public static String staffText(String key) {
+        return STAFF_STRINGS.getOrDefault(key, key);
     }
 }

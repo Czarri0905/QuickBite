@@ -60,6 +60,7 @@ public class MobileApp extends JFrame {
     private float cartBadgeScale = 1.0f;
     private String toastMessage = null;
     private float toastAlpha = 0f;
+    private float toastSlide = 0f;
     private Timer toastHideTimer;
 
     private final Map<String, JButton> navButtons = new LinkedHashMap<>();
@@ -125,9 +126,8 @@ public class MobileApp extends JFrame {
     public MobileApp() {
         super(AppConfig.APP_NAME);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(AppConfig.WINDOW_WIDTH, AppConfig.WINDOW_HEIGHT);
+        setSize(AppConfig.responsiveMobileSize());
         setMinimumSize(new Dimension(AppConfig.WINDOW_MIN_WIDTH, AppConfig.WINDOW_MIN_HEIGHT));
-        setMaximumSize(new Dimension(AppConfig.WINDOW_MAX_WIDTH, AppConfig.WINDOW_MAX_HEIGHT));
         setLocationRelativeTo(null);
 
         JPanel root = new JPanel(new BorderLayout());
@@ -182,10 +182,11 @@ public class MobileApp extends JFrame {
                 g2.setFont(Design.font(Font.BOLD, 12));
                 FontMetrics fm = g2.getFontMetrics();
                 int textW = fm.stringWidth(toastMessage);
-                int pillW = Math.min(getWidth() - 48, textW + 34);
+                int pillW = Math.min(getWidth() - 40, textW + 36);
                 int pillH = 34;
                 int x = (getWidth() - pillW) / 2;
-                int y = getHeight() - (bottomNav.isVisible() ? 116 : 56);
+                int targetY = Math.max(14, getInsets().top + 10);
+                int y = (int) Math.round(-pillH + (targetY + pillH) * toastSlide);
 
                 g2.setColor(new Color(15, 23, 42, 36));
                 g2.fillRoundRect(x + 1, y + 3, pillW, pillH, pillH, pillH);
@@ -204,7 +205,7 @@ public class MobileApp extends JFrame {
         return glass;
     }
 
-    /** Shows a subtle, non-blocking floating toast pill at the bottom of the window. */
+    /** Shows a subtle, non-blocking floating toast pill at the top-center of the window. */
     public void showToast(String message) {
         if (message == null || message.isBlank()) {
             return;
@@ -214,15 +215,20 @@ public class MobileApp extends JFrame {
         if (toastHideTimer != null) {
             toastHideTimer.stop();
         }
-        Motion.animate("toast_fade", Motion.DURATION_FAST, p -> {
-            toastAlpha = (float) p;
+        Motion.animate("toast_fade", Motion.DURATION_NORMAL, p -> {
+            double eased = Motion.easeOutCubic(p);
+            toastAlpha = (float) eased;
+            toastSlide = (float) eased;
             getGlassPane().repaint();
         }, () -> {
-            toastHideTimer = new Timer(1500, e -> Motion.animate("toast_fade", Motion.DURATION_NORMAL, p -> {
-                toastAlpha = (float) (1.0 - p);
+            toastHideTimer = new Timer(1400, e -> Motion.animate("toast_fade", Motion.DURATION_NORMAL, p -> {
+                double inv = 1.0 - Motion.easeInOutCubic(p);
+                toastAlpha = (float) inv;
+                toastSlide = (float) inv;
                 getGlassPane().repaint();
             }, () -> {
                 toastAlpha = 0f;
+                toastSlide = 0f;
                 toastMessage = null;
                 getGlassPane().setVisible(false);
             }));
@@ -377,6 +383,10 @@ public class MobileApp extends JFrame {
         return menuCatalog;
     }
 
+    public void reloadMenuCatalog() {
+        menuCatalog.reloadFromDatabase();
+    }
+
     public TableManager getTableManager() {
         return tableManager;
     }
@@ -397,6 +407,7 @@ public class MobileApp extends JFrame {
                 ? AppConfig.GUEST_NAME : user.getFullName().trim();
         this.userEmail = (user == null || user.getEmail() == null || user.getEmail().isBlank())
                 ? AppConfig.GUEST_EMAIL : user.getEmail().trim();
+        refreshUserOrderHistory();
         navigateTo(SCREEN_HOME);
     }
 
@@ -404,6 +415,7 @@ public class MobileApp extends JFrame {
         this.currentUser = null;
         this.userName = (name == null || name.isBlank()) ? AppConfig.GUEST_NAME : name.trim();
         this.userEmail = (email == null || email.isBlank()) ? AppConfig.GUEST_EMAIL : email.trim();
+        this.orderHistory.clear();
         navigateTo(SCREEN_HOME);
     }
 
@@ -413,8 +425,33 @@ public class MobileApp extends JFrame {
         this.userName = AppConfig.GUEST_NAME;
         this.userEmail = AppConfig.GUEST_EMAIL;
         this.selectedTable = null;
+        this.orderHistory.clear();
         loginScreen.resetFields();
         navigateTo(SCREEN_LOGIN);
+    }
+
+    /** Loads persisted orders for the signed-in user so recent purchases survive restarts. */
+    public void refreshUserOrderHistory() {
+        if (currentUser == null || !DatabaseConnection.isConfigured()) {
+            return;
+        }
+        try {
+            List<OrderRepository.UserOrderSummary> rows = orderRepository.findUserOrderSummaries(currentUser.getUserId());
+            orderHistory.clear();
+            for (OrderRepository.UserOrderSummary row : rows) {
+                Order order = new Order(row.orderNo(), row.orderType());
+                order.setUserId(currentUser.getUserId());
+                order.setStatus(row.status());
+                if (row.tableNo() != null) {
+                    order.setTable(new DiningTable(row.tableNo(), 0));
+                }
+                String txnNo = row.transactionNo() != null ? row.transactionNo() : "TXN-" + row.orderNo();
+                TransactionRecord txn = new TransactionRecord(txnNo, row.dateTime(), row.total());
+                String payMethod = "EWALLET".equalsIgnoreCase(row.paymentType()) ? "E-Wallet" : "Cash";
+                orderHistory.add(new ReceiptRecord(order, txn, payMethod, row.itemCount(), 0));
+            }
+        } catch (SQLException ignored) {
+        }
     }
 
     public User getCurrentUser() {
@@ -505,6 +542,10 @@ public class MobileApp extends JFrame {
     }
 
     public void addCustomizedItem(MenuItem item, int qty, SizeOption size, List<AddOn> addOns, String remarks) {
+        if (item == null || !item.isAvailable()) {
+            showToast("This item is currently unavailable.");
+            return;
+        }
         String sizeLabel = size != null ? size.label() : AppConfig.SIZE_OPTIONS.get(0).label();
         double extra = size != null ? size.extraPrice() : 0.0;
 
@@ -521,6 +562,10 @@ public class MobileApp extends JFrame {
     }
 
     public void incrementItem(MenuItem item) {
+        if (item == null || !item.isAvailable()) {
+            showToast("This item is currently unavailable.");
+            return;
+        }
         OrderItem existing = findDefaultOrderItem(item);
         if (existing == null) {
             existing = new OrderItem(item, 1, AppConfig.SIZE_OPTIONS.get(0).label(), "");

@@ -5,11 +5,12 @@ import com.quickbite.model.Order;
 import java.util.ArrayList;
 import java.util.List;
 
-import java.sql.SQLException;
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-import java.sql.Connection;
+import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.sql.Types;
 
 import com.quickbite.model.enums.OrderStatus;
@@ -147,6 +148,53 @@ public class OrderRepository {
             }
         }
         return order;
+    }
+
+    public record UserOrderSummary(
+            int orderNo,
+            String orderType,
+            OrderStatus status,
+            Integer tableNo,
+            String transactionNo,
+            Timestamp dateTime,
+            double total,
+            String paymentType,
+            int itemCount) {
+    }
+
+    public List<UserOrderSummary> findUserOrderSummaries(int userId) throws SQLException {
+        String sql = "SELECT o.order_no, o.order_type, o.status AS order_status, o.table_no, " +
+                "tr.transaction_no, tr.date_time, COALESCE(tr.total, p.amount, 0) AS total, " +
+                "COALESCE(p.payment_type, 'CASH') AS payment_type, " +
+                "COALESCE(SUM(oi.quantity), 0) AS item_count " +
+                "FROM orders o " +
+                "LEFT JOIN transaction_record tr ON tr.order_no = o.order_no " +
+                "LEFT JOIN payment p ON p.order_no = o.order_no " +
+                "LEFT JOIN order_item oi ON oi.order_no = o.order_no " +
+                "WHERE o.user_id = ? " +
+                "GROUP BY o.order_no, o.order_type, o.status, o.table_no, " +
+                "tr.transaction_no, tr.date_time, tr.total, p.amount, p.payment_type " +
+                "ORDER BY o.created_at DESC, o.order_no DESC";
+        List<UserOrderSummary> summaries = new ArrayList<>();
+        try (Connection conn = DatabaseConnection.getConnection();
+                PreparedStatement pst = conn.prepareStatement(sql)) {
+            pst.setInt(1, userId);
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    summaries.add(new UserOrderSummary(
+                            rs.getInt("order_no"),
+                            rs.getString("order_type"),
+                            OrderStatus.valueOf(rs.getString("order_status")),
+                            rs.getObject("table_no", Integer.class),
+                            rs.getString("transaction_no"),
+                            rs.getTimestamp("date_time"),
+                            rs.getDouble("total"),
+                            rs.getString("payment_type"),
+                            rs.getInt("item_count")));
+                }
+            }
+        }
+        return summaries;
     }
 
     public boolean updateStatus(int orderNo, OrderStatus newStatus) throws SQLException {

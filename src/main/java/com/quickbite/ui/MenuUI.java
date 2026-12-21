@@ -3,6 +3,8 @@ package com.quickbite.ui;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -12,6 +14,8 @@ import javax.swing.event.DocumentListener;
 import com.quickbite.config.AppConfig;
 import com.quickbite.model.DiningTable;
 import com.quickbite.model.MenuItem;
+import com.quickbite.repository.CategoryRepository;
+import com.quickbite.repository.DatabaseConnection;
 import com.quickbite.service.MenuCatalog;
 
 /** Mobile food menu screen with search, data-driven category chips, customization, and floating cart bar. */
@@ -35,7 +39,8 @@ class MenuUI extends JPanel {
     private final JButton clearSearchBtn = new JButton("✕");
     private final JPanel menuList = new JPanel();
     private final JPanel floatingCartBar = new JPanel(new BorderLayout(10, 0));
-    private final JLabel cartSummaryLabel = Design.createLeftLabel("0 items • PHP 0.00", Font.BOLD, 14, Color.WHITE);
+    private final JLabel cartSummaryLabel = Design.createLeftLabel(
+            "0 items • " + AppConfig.CURRENCY_CODE + " 0.00", Font.BOLD, 14, Color.WHITE);
 
     private JTextField createSearchField() {
         JTextField field = Design.createTextField("Search dishes, drinks...");
@@ -114,7 +119,7 @@ class MenuUI extends JPanel {
         });
 
         JPanel categoryBar = Design.createChipGroup(
-                AppConfig.MENU_CATEGORIES,
+                loadCategories(),
                 selectedCategory,
                 cat -> {
                     selectedCategory = cat;
@@ -135,7 +140,38 @@ class MenuUI extends JPanel {
         top.add(searchRow);
         top.add(Box.createVerticalStrut(10));
         top.add(chipScroll);
+        top.add(Box.createVerticalStrut(6));
+        top.add(buildCustomizeHintLabel());
         return top;
+    }
+
+    private JLabel buildCustomizeHintLabel() {
+        List<com.quickbite.model.AddOn> addOns = app.getMenuCatalog().loadAddOns();
+        String addOnExample = addOns.isEmpty() ? "add-ons" : addOns.get(0).getName();
+        String sizeExample = AppConfig.SIZE_OPTIONS.size() > 1
+                ? AppConfig.SIZE_OPTIONS.get(1).label()
+                : AppConfig.SIZE_OPTIONS.get(0).label();
+        JLabel hint = Design.createLeftLabel(
+                "Tip: Tap any dish to customize (" + sizeExample + ", " + addOnExample + ", notes)",
+                Font.ITALIC, 11, Design.MUTED);
+        hint.setBorder(new EmptyBorder(0, 2, 0, 2));
+        return hint;
+    }
+
+    private List<String> loadCategories() {
+        if (DatabaseConnection.isConfigured()) {
+            try {
+                List<String> dbCategories = new CategoryRepository().findAll();
+                if (!dbCategories.isEmpty()) {
+                    List<String> all = new ArrayList<>();
+                    all.add(AppConfig.MENU_CATEGORIES.get(0));
+                    all.addAll(dbCategories);
+                    return all;
+                }
+            } catch (SQLException ignored) {
+            }
+        }
+        return AppConfig.MENU_CATEGORIES;
     }
 
     private JScrollPane buildMenuScroll() {
@@ -256,26 +292,36 @@ class MenuUI extends JPanel {
 
         JLabel desc = Design.createLeftLabel(description, Font.PLAIN, 11, Design.MUTED);
         desc.setMaximumSize(new Dimension(Integer.MAX_VALUE, 18));
-        JLabel price = Design.createLeftLabel(Design.formatPrice(item.getPrice()),
-                Font.BOLD, 13, Design.ORANGE);
-        price.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+        JPanel priceRow = new JPanel();
+        priceRow.setLayout(new BoxLayout(priceRow, BoxLayout.X_AXIS));
+        priceRow.setOpaque(false);
+        priceRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        priceRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 20));
+        priceRow.add(Design.createLeftLabel(Design.formatPrice(item.getPrice()),
+                Font.BOLD, 13, Design.ORANGE));
+        if (item.isAvailable()) {
+            priceRow.add(Box.createHorizontalStrut(8));
+            priceRow.add(Design.createLeftLabel("• Tap to customize", Font.PLAIN, 10, Design.MUTED));
+        }
 
         details.add(nameRow);
         details.add(Box.createVerticalStrut(2));
         details.add(desc);
         details.add(Box.createVerticalGlue());
-        details.add(price);
+        details.add(priceRow);
 
-        MouseAdapter customizeListener = new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                openCustomizeDialog(item, description, imageFile);
-            }
-        };
-        thumb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        details.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        thumb.addMouseListener(customizeListener);
-        details.addMouseListener(customizeListener);
+        if (item.isAvailable()) {
+            MouseAdapter customizeListener = new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    openCustomizeDialog(item, description, imageFile);
+                }
+            };
+            thumb.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            details.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            thumb.addMouseListener(customizeListener);
+            details.addMouseListener(customizeListener);
+        }
 
         JPanel actionPanel = buildItemAction(item);
 
@@ -302,6 +348,11 @@ class MenuUI extends JPanel {
     private JPanel buildItemAction(MenuItem item) {
         JPanel container = new JPanel(new GridBagLayout());
         container.setOpaque(false);
+
+        if (!item.isAvailable()) {
+            container.add(Design.createBadge("Unavailable", Design.DANGER_SOFT, Design.DANGER));
+            return container;
+        }
 
         int qty = app.getQuantity(item);
         if (qty == 0) {
@@ -339,6 +390,7 @@ class MenuUI extends JPanel {
     }
 
     public void refresh() {
+        app.reloadMenuCatalog();
         updateOrderTypeBadge();
         int count = app.getTotalItemCount();
         if (count > 0) {

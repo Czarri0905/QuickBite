@@ -5,6 +5,7 @@ import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
+import com.quickbite.config.AppConfig;
 import com.quickbite.model.MenuItem;
 import com.quickbite.model.enums.OrderStatus;
 import com.quickbite.report.SalesReport;
@@ -17,7 +18,8 @@ class ProfilePanel extends JPanel {
     private final JLabel nameLabel = Design.createLeftLabel("Guest", Font.BOLD, 18, Design.NAVY);
     private final JLabel emailLabel = Design.createLeftLabel("guest@quickbite.app", Font.PLAIN, 12, Design.MUTED);
     private final JLabel avatarLabel = Design.createLabel("G", Font.BOLD, 22, Color.WHITE);
-    private final JLabel salesSummaryLabel = Design.createLeftLabel("0 orders • PHP 0.00", Font.BOLD, 13, Design.NAVY);
+    private final JLabel salesSummaryLabel = Design.createLeftLabel(
+            "0 orders • " + AppConfig.CURRENCY_CODE + " 0.00", Font.BOLD, 13, Design.NAVY);
     private final JLabel bestSellerLabel = Design.createLeftLabel("Top dish: —", Font.PLAIN, 12, Design.MUTED);
     private final JPanel historyList = new JPanel();
 
@@ -116,19 +118,24 @@ class ProfilePanel extends JPanel {
     }
 
     public void refresh() {
+        app.refreshUserOrderHistory();
         String name = app.getUserName();
         nameLabel.setText(name);
         emailLabel.setText(app.getUserEmail());
         avatarLabel.setText(name.isEmpty() ? "G" : name.substring(0, 1).toUpperCase());
 
-        SalesReport report = app.getSalesReport();
-        report.generateDailySales();
-        int txnCount = report.getTransactionCount();
+        double totalSpent = 0.0;
+        for (ReceiptRecord rec : app.getOrderHistory()) {
+            totalSpent += rec.total;
+        }
+        int txnCount = app.getOrderHistory().size();
         salesSummaryLabel.setText(txnCount + (txnCount == 1 ? " order • " : " orders • ")
-                + Design.formatPrice(report.getTotalSales()));
+                + Design.formatPrice(totalSpent));
+
+        SalesReport report = app.getSalesReport();
         List<MenuItem> bestSellers = report.getBestSellers();
         if (bestSellers.isEmpty()) {
-            bestSellerLabel.setText("Top dish: —");
+            bestSellerLabel.setText(app.getCurrentUser() != null ? "Account order history synced" : "Top dish: —");
         } else {
             MenuItem top = bestSellers.get(0);
             bestSellerLabel.setText("Top dish: " + top.getName() + " (" + report.getUnitsSold(top) + " sold)");
@@ -182,30 +189,19 @@ class ProfilePanel extends JPanel {
 
         JPanel right = new JPanel(new GridBagLayout());
         right.setOpaque(false);
-        if (status != OrderStatus.COMPLETED) {
-            JButton nextBtn = Design.createPillButton(nextActionLabel(status));
-            nextBtn.setBorder(new EmptyBorder(5, 10, 5, 10));
-            nextBtn.setFont(Design.font(Font.BOLD, 11));
-            nextBtn.addActionListener(e -> {
-                app.advanceOrderStatus(rec.order);
-                refresh();
-            });
-            right.add(nextBtn);
-        } else {
-            right.add(Design.createLabel("✓ Done", Font.BOLD, 12, Design.SUCCESS));
-        }
+        right.add(Design.createLabel(statusDisplayLabel(status), Font.BOLD, 11, statusColor));
 
         row.add(left, BorderLayout.CENTER);
         row.add(right, BorderLayout.EAST);
         return row;
     }
 
-    private String nextActionLabel(OrderStatus status) {
+    private String statusDisplayLabel(OrderStatus status) {
         return switch (status) {
-            case PENDING -> "Prepare";
-            case PREPARING -> "Mark Ready";
-            case READY -> "Complete";
-            case COMPLETED -> "Done";
+            case PENDING -> "Waiting";
+            case PREPARING -> "Preparing";
+            case READY -> "Ready for Pickup";
+            case COMPLETED -> "✓ Done";
         };
     }
 }

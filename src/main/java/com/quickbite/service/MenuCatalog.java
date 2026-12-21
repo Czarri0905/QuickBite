@@ -169,6 +169,24 @@ public class MenuCatalog {
         return catalog;
     }
 
+    /** Reloads available menu items from MySQL when configured so admin updates apply immediately. */
+    public void reloadFromDatabase() {
+        if (!DatabaseConnection.isConfigured()) {
+            return;
+        }
+        try {
+            MenuItemRepository repo = new MenuItemRepository();
+            List<MenuItem> dbItems = repo.findAvailableItems();
+            items.clear();
+            imageMap.clear();
+            descMap.clear();
+            for (MenuItem item : dbItems) {
+                addItem(item, item.getImagePath(), item.getCategory());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     private static void seedBuiltInItems(MenuCatalog c) {
         c.addItem(createItem(1, "Chicken Adobo", "Meals", 149.00, "chicken adobo.jpg"), "chicken adobo.jpg",
                 "Savory braised chicken with garlic rice");
