@@ -797,26 +797,48 @@ public class Design {
         return thumb;
     }
 
-    private static ImageIcon loadRoundedIcon(String fileName, int size) {
-        if (fileName == null || fileName.isEmpty()) {
+    /** Strips any directory prefix so only the filename is resolved inside images/. */
+    public static String normalizeImageFileName(String rawPath) {
+        if (rawPath == null) {
             return null;
         }
-        String key = fileName + "_" + size;
+        String trimmed = rawPath.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        int lastSlash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+        return lastSlash >= 0 ? trimmed.substring(lastSlash + 1) : trimmed;
+    }
+
+    private static ImageIcon loadRoundedIcon(String fileName, int size) {
+        String normalized = normalizeImageFileName(fileName);
+        if (normalized == null || normalized.isEmpty()) {
+            return null;
+        }
+        String key = normalized + "_" + size;
         if (IMAGE_CACHE.containsKey(key)) {
             return IMAGE_CACHE.get(key);
         }
-        File file = new File(AppConfig.IMAGE_DIRECTORY, fileName);
-        if (!file.exists()) {
-            file = new File(System.getProperty("user.dir"), AppConfig.IMAGE_DIRECTORY + File.separator + fileName);
-        }
-        if (!file.exists()) {
-            file = new File(".." + File.separator + AppConfig.IMAGE_DIRECTORY, fileName);
-        }
-        if (!file.exists()) {
-            return null;
-        }
+        BufferedImage src = null;
         try {
-            BufferedImage src = ImageIO.read(file);
+            File file = new File(AppConfig.IMAGE_DIRECTORY, normalized);
+            if (!file.exists()) {
+                file = new File(System.getProperty("user.dir"),
+                        AppConfig.IMAGE_DIRECTORY + File.separator + normalized);
+            }
+            if (!file.exists()) {
+                file = new File(".." + File.separator + AppConfig.IMAGE_DIRECTORY, normalized);
+            }
+            if (file.exists()) {
+                src = ImageIO.read(file);
+            } else {
+                try (java.io.InputStream in = Design.class.getResourceAsStream(
+                        "/" + AppConfig.IMAGE_DIRECTORY + "/" + normalized)) {
+                    if (in != null) {
+                        src = ImageIO.read(in);
+                    }
+                }
+            }
             if (src == null) {
                 return null;
             }
