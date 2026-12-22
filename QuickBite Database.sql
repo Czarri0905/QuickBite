@@ -299,9 +299,9 @@ CREATE TABLE `staff` (
 /*Data for the table `staff` */
 
 insert  into `staff`(`staff_id`,`full_name`,`username`,`password`,`active`,`created_at`,`role`) values 
-(1,'Admin','admin','admin1234',1,'2026-12-20 13:59:57','ADMIN'),
-(2,'Cashier','cashier','cashier1234',1,'2026-12-20 14:03:21','CASHIER'),
-(3,'Kitchen','kitchen','kitchen1234',1,'2026-12-20 14:03:00','KITCHEN');
+(1,'Admin','admin','65536:qq5s1gsBios44yhxEYmvzw==:PsxqhQ3/+iYmRyhZ32AUPBTwtCDkWFYp40F6LQTFARg=',1,'2026-12-20 13:59:57','ADMIN'),
+(2,'Cashier','cashier','65536:g2UPKlJuceWwIdm2SC3Y3g==:akN2CVnDMe29cFGIPeOpUaY3dr1Tv/eHOfIvIcvZwwM=',1,'2026-12-20 14:03:21','CASHIER'),
+(3,'Kitchen','kitchen','65536:Y6MoM6Um37C+fbCxmMladw==:DK43iZEOE2MEYGWXrUB0pLK2pbxxV4wtpcXQwZKJxNw=',1,'2026-12-20 14:03:00','KITCHEN');
 
 /*Table structure for table `transaction_record` */
 
@@ -344,7 +344,7 @@ CREATE TABLE `users` (
 /*Data for the table `users` */
 
 insert  into `users`(`user_id`,`full_name`,`username`,`email`,`password`,`created_at`) values 
-(1,'Cedji','demo','demo@quickbite.app','demo1234','2026-12-20 14:04:27');
+(1,'Cedji','demo','demo@quickbite.app','65536:4LpJWUWxVO8Vzww8s0Sb4g==:OD3INzZdXXX+ws7mVsxF92FG2tnexZ2S9D73LocKToU=','2026-12-20 14:04:27');
 
 /* Trigger structure for table `cash_payment` */
 

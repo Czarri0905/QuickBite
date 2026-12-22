@@ -21,10 +21,13 @@ import com.quickbite.service.MenuCatalog;
 /** Mobile food menu screen with search, data-driven category chips, customization, and floating cart bar. */
 class MenuUI extends JPanel {
 
+    private static final String ALL_CATEGORY = "All";
+
     private final MobileApp app;
 
-    private String selectedCategory = AppConfig.MENU_CATEGORIES.get(0);
+    private String selectedCategory = ALL_CATEGORY;
     private String searchQuery = "";
+    private String categoryLoadError = null;
 
     private final JButton orderTypeBadge = createOrderTypeBadge();
 
@@ -37,6 +40,9 @@ class MenuUI extends JPanel {
     }
     private final JTextField searchField = createSearchField();
     private final JButton clearSearchBtn = new JButton("✕");
+    private final JPanel categoryBarHolder = new JPanel(new BorderLayout());
+    private JScrollPane chipScroll;
+    private final JLabel customizeHintLabel = Design.createLeftLabel("", Font.ITALIC, 11, Design.MUTED);
     private final JPanel menuList = new JPanel();
     private final JPanel floatingCartBar = new JPanel(new BorderLayout(10, 0));
     private final JLabel cartSummaryLabel = Design.createLeftLabel(
@@ -118,15 +124,8 @@ class MenuUI extends JPanel {
             public void changedUpdate(DocumentEvent e) { onSearchChanged(); }
         });
 
-        JPanel categoryBar = Design.createChipGroup(
-                loadCategories(),
-                selectedCategory,
-                cat -> {
-                    selectedCategory = cat;
-                    renderMenuItems();
-                });
-
-        JScrollPane chipScroll = new JScrollPane(categoryBar,
+        categoryBarHolder.setOpaque(false);
+        chipScroll = new JScrollPane(categoryBarHolder,
                 ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         chipScroll.setBorder(BorderFactory.createEmptyBorder());
@@ -135,43 +134,75 @@ class MenuUI extends JPanel {
         chipScroll.setPreferredSize(new Dimension(0, 38));
         chipScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 38));
 
+        customizeHintLabel.setBorder(new EmptyBorder(0, 2, 0, 2));
+        rebuildCategoryChips();
+        updateCustomizeHint();
+
         top.add(headerRow);
         top.add(Box.createVerticalStrut(10));
         top.add(searchRow);
         top.add(Box.createVerticalStrut(10));
         top.add(chipScroll);
         top.add(Box.createVerticalStrut(6));
-        top.add(buildCustomizeHintLabel());
+        top.add(customizeHintLabel);
         return top;
     }
 
-    private JLabel buildCustomizeHintLabel() {
+    private void rebuildCategoryChips() {
+        List<String> categories = loadCategories();
+        categoryBarHolder.removeAll();
+        if (categories.isEmpty()) {
+            selectedCategory = ALL_CATEGORY;
+            chipScroll.setVisible(false);
+        } else {
+            if (!categories.contains(selectedCategory)) {
+                selectedCategory = categories.get(0);
+            }
+            JPanel categoryBar = Design.createChipGroup(
+                    categories,
+                    selectedCategory,
+                    cat -> {
+                        selectedCategory = cat;
+                        renderMenuItems();
+                    });
+            categoryBarHolder.add(categoryBar, BorderLayout.WEST);
+            chipScroll.setVisible(true);
+        }
+        categoryBarHolder.revalidate();
+        categoryBarHolder.repaint();
+    }
+
+    private void updateCustomizeHint() {
         List<com.quickbite.model.AddOn> addOns = app.getMenuCatalog().loadAddOns();
         String addOnExample = addOns.isEmpty() ? "add-ons" : addOns.get(0).getName();
-        String sizeExample = AppConfig.SIZE_OPTIONS.size() > 1
-                ? AppConfig.SIZE_OPTIONS.get(1).label()
-                : AppConfig.SIZE_OPTIONS.get(0).label();
-        JLabel hint = Design.createLeftLabel(
-                "Tip: Tap any dish to customize (" + sizeExample + ", " + addOnExample + ", notes)",
-                Font.ITALIC, 11, Design.MUTED);
-        hint.setBorder(new EmptyBorder(0, 2, 0, 2));
-        return hint;
+        List<AppConfig.SizeOption> sizes = AppConfig.getSizeOptions();
+        String sizeExample = sizes.size() > 1
+                ? sizes.get(1).label()
+                : (!sizes.isEmpty() ? sizes.get(0).label() : "size");
+        customizeHintLabel.setText(
+                "Tip: Tap any dish to customize (" + sizeExample + ", " + addOnExample + ", notes)");
+        customizeHintLabel.setVisible(categoryLoadError == null && !app.getMenuCatalog().getItems().isEmpty());
     }
 
     private List<String> loadCategories() {
-        if (DatabaseConnection.isConfigured()) {
-            try {
-                List<String> dbCategories = new CategoryRepository().findAll();
-                if (!dbCategories.isEmpty()) {
-                    List<String> all = new ArrayList<>();
-                    all.add(AppConfig.MENU_CATEGORIES.get(0));
-                    all.addAll(dbCategories);
-                    return all;
-                }
-            } catch (SQLException ignored) {
-            }
+        if (!DatabaseConnection.isConfigured()) {
+            categoryLoadError = DatabaseConnection.getConfigError();
+            return List.of();
         }
-        return AppConfig.MENU_CATEGORIES;
+        try {
+            List<String> dbCategories = new CategoryRepository().findAll();
+            categoryLoadError = null;
+            if (dbCategories.isEmpty()) {
+                return List.of();
+            }
+            List<String> all = new ArrayList<>();
+            all.add(ALL_CATEGORY);
+            all.addAll(dbCategories);
+            return all;
+        } catch (SQLException ex) {
+            categoryLoadError = "Unable to load menu from database: " + ex.getMessage();
+            return List.of();
+        }
     }
 
     private JScrollPane buildMenuScroll() {
@@ -223,10 +254,30 @@ class MenuUI extends JPanel {
 
     private void renderMenuItems() {
         menuList.removeAll();
+        if (categoryLoadError != null) {
+            String safeErr = categoryLoadError
+                    .replace("&", "&amp;")
+                    .replace("<", "&lt;")
+                    .replace(">", "&gt;");
+            JPanel errCard = Design.createRoundedCard(new BorderLayout(0, 6), 16);
+            errCard.setBorder(new EmptyBorder(16, 16, 18, 16));
+            errCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 120));
+            errCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+            errCard.add(Design.createLeftLabel("Menu Unavailable", Font.BOLD, 15, Design.DANGER),
+                    BorderLayout.NORTH);
+            errCard.add(Design.createLeftLabel("<html><body style='width:300px'>" + safeErr + "</body></html>",
+                    Font.PLAIN, 12, Design.MUTED), BorderLayout.CENTER);
+            menuList.add(Box.createVerticalStrut(10));
+            menuList.add(errCard);
+            menuList.revalidate();
+            menuList.repaint();
+            return;
+        }
+
         MenuCatalog catalog = app.getMenuCatalog();
         List<MenuItem> filtered = catalog.filter(selectedCategory, searchQuery);
 
-        if ("All".equalsIgnoreCase(selectedCategory) && searchQuery.isEmpty()) {
+        if (ALL_CATEGORY.equalsIgnoreCase(selectedCategory) && searchQuery.isEmpty()) {
             List<MenuItem> bestSellers = catalog.getBestSellers(3);
             if (!bestSellers.isEmpty()) {
                 JLabel bestTitle = Design.createLeftLabel("Best-Selling Items", Font.BOLD, 16, Design.NAVY);
@@ -252,9 +303,14 @@ class MenuUI extends JPanel {
         }
 
         if (filtered.isEmpty()) {
-            String msg = searchQuery.isEmpty()
-                    ? "No dishes in " + selectedCategory
-                    : "No dishes match \"" + searchQuery + "\"";
+            String msg;
+            if (!searchQuery.isEmpty()) {
+                msg = "No dishes match \"" + searchQuery + "\"";
+            } else if (catalog.getItems().isEmpty()) {
+                msg = "No menu items available.";
+            } else {
+                msg = "No dishes in " + selectedCategory;
+            }
             JLabel empty = Design.createLeftLabel(msg, Font.PLAIN, 14, Design.MUTED);
             empty.setBorder(new EmptyBorder(40, 4, 40, 4));
             empty.setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -332,7 +388,7 @@ class MenuUI extends JPanel {
     }
 
     private void openCustomizeDialog(MenuItem item, String description, String imageFile) {
-        CustomizeItemDialog dialog = new CustomizeItemDialog(app, item, description, imageFile);
+        CustomizeItemDialog dialog = new CustomizeItemDialog(app, app.getMenuCatalog(), item, description, imageFile);
         dialog.setVisible(true);
         if (dialog.isConfirmed()) {
             app.addCustomizedItem(
@@ -391,6 +447,8 @@ class MenuUI extends JPanel {
 
     public void refresh() {
         app.reloadMenuCatalog();
+        rebuildCategoryChips();
+        updateCustomizeHint();
         updateOrderTypeBadge();
         int count = app.getTotalItemCount();
         if (count > 0) {

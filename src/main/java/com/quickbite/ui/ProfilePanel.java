@@ -15,9 +15,9 @@ import com.quickbite.ui.MobileApp.ReceiptRecord;
 class ProfilePanel extends JPanel {
 
     private final MobileApp app;
-    private final JLabel nameLabel = Design.createLeftLabel("Guest", Font.BOLD, 18, Design.NAVY);
-    private final JLabel emailLabel = Design.createLeftLabel("guest@quickbite.app", Font.PLAIN, 12, Design.MUTED);
-    private final JLabel avatarLabel = Design.createLabel("G", Font.BOLD, 22, Color.WHITE);
+    private final JLabel nameLabel = Design.createLeftLabel("", Font.BOLD, 18, Design.NAVY);
+    private final JLabel emailLabel = Design.createLeftLabel("", Font.PLAIN, 12, Design.MUTED);
+    private final JLabel avatarLabel = Design.createLabel("", Font.BOLD, 22, Color.WHITE);
     private final JLabel salesSummaryLabel = Design.createLeftLabel(
             "0 orders • " + AppConfig.CURRENCY_CODE + " 0.00", Font.BOLD, 13, Design.NAVY);
     private final JLabel bestSellerLabel = Design.createLeftLabel("Top dish: —", Font.PLAIN, 12, Design.MUTED);
@@ -39,6 +39,7 @@ class ProfilePanel extends JPanel {
         add(top, BorderLayout.NORTH);
         add(buildHistorySection(), BorderLayout.CENTER);
         add(buildSignOutFooter(), BorderLayout.SOUTH);
+        updateUserLabels();
     }
 
     private JPanel buildProfileCard() {
@@ -117,12 +118,17 @@ class ProfilePanel extends JPanel {
         return footer;
     }
 
+    private void updateUserLabels() {
+        String name = app.getUserName() != null ? app.getUserName() : "";
+        String email = app.getUserEmail() != null ? app.getUserEmail() : "";
+        nameLabel.setText(name);
+        emailLabel.setText(email);
+        avatarLabel.setText(name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase());
+    }
+
     public void refresh() {
         app.refreshUserOrderHistory();
-        String name = app.getUserName();
-        nameLabel.setText(name);
-        emailLabel.setText(app.getUserEmail());
-        avatarLabel.setText(name.isEmpty() ? "G" : name.substring(0, 1).toUpperCase());
+        updateUserLabels();
 
         double totalSpent = 0.0;
         for (ReceiptRecord rec : app.getOrderHistory()) {

@@ -10,23 +10,31 @@ import com.quickbite.config.AppConfig;
 import com.quickbite.config.AppConfig.SizeOption;
 import com.quickbite.model.AddOn;
 import com.quickbite.model.MenuItem;
+import com.quickbite.service.MenuCatalog;
 /**
  * Reusable modal dialog for customizing a MenuItem with size, add-ons, remarks, and quantity.
  */
 class CustomizeItemDialog extends JDialog {
 
     private int quantity = 1;
-    private SizeOption selectedSize = AppConfig.SIZE_OPTIONS.get(0);
+    private SizeOption selectedSize;
     private final Map<AddOn, JCheckBox> addOnBoxes = new LinkedHashMap<>();
     private final JTextField remarksField = Design.createTextField("Special instructions (optional)");
     private final JButton addToCartBtn = Design.createPrimaryButton("Add to Cart", Design.ORANGE, Design.ORANGE_HOVER);
     private boolean confirmed = false;
 
     private final MenuItem item;
+    private final MenuCatalog menuCatalog;
 
     CustomizeItemDialog(Frame owner, MenuItem item, String description, String imageFile) {
+        this(owner, new MenuCatalog(), item, description, imageFile);
+    }
+
+    CustomizeItemDialog(Frame owner, MenuCatalog menuCatalog, MenuItem item, String description, String imageFile) {
         super(owner, item.getName(), true);
         this.item = item;
+        this.menuCatalog = menuCatalog != null ? menuCatalog : new MenuCatalog();
+        this.selectedSize = AppConfig.getDefaultSizeOption();
 
         setSize(380, 540);
         setLocationRelativeTo(owner);
@@ -71,30 +79,36 @@ class CustomizeItemDialog extends JDialog {
         body.setOpaque(false);
 
         // Size section
-        body.add(Design.createLeftLabel("Size", Font.BOLD, 14, Design.NAVY));
-        body.add(Box.createVerticalStrut(8));
+        List<SizeOption> sizeOptions = AppConfig.getSizeOptions();
+        if (!sizeOptions.isEmpty()) {
+            if (selectedSize == null) {
+                selectedSize = sizeOptions.get(0);
+            }
+            body.add(Design.createLeftLabel("Size", Font.BOLD, 14, Design.NAVY));
+            body.add(Box.createVerticalStrut(8));
 
-        JPanel sizeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
-        sizeRow.setOpaque(false);
-        sizeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        List<JButton> sizeChips = new ArrayList<>();
-        for (SizeOption opt : AppConfig.SIZE_OPTIONS) {
-            String label = opt.extraPrice() > 0
-                    ? opt.label() + " (+" + Design.formatPrice(opt.extraPrice()) + ")"
-                    : opt.label();
-            JButton chip = Design.createChipButton(label, opt == selectedSize);
-            chip.addActionListener(e -> {
-                selectedSize = opt;
-                for (JButton b : sizeChips) {
-                    Design.setChipActive(b, b == chip);
-                }
-                updateTotalButton();
-            });
-            sizeChips.add(chip);
-            sizeRow.add(chip);
+            JPanel sizeRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+            sizeRow.setOpaque(false);
+            sizeRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+            List<JButton> sizeChips = new ArrayList<>();
+            for (SizeOption opt : sizeOptions) {
+                String label = opt.extraPrice() > 0
+                        ? opt.label() + " (+" + Design.formatPrice(opt.extraPrice()) + ")"
+                        : opt.label();
+                JButton chip = Design.createChipButton(label, opt.equals(selectedSize));
+                chip.addActionListener(e -> {
+                    selectedSize = opt;
+                    for (JButton b : sizeChips) {
+                        Design.setChipActive(b, b == chip);
+                    }
+                    updateTotalButton();
+                });
+                sizeChips.add(chip);
+                sizeRow.add(chip);
+            }
+            body.add(sizeRow);
+            body.add(Box.createVerticalStrut(14));
         }
-        body.add(sizeRow);
-        body.add(Box.createVerticalStrut(14));
 
         // Add-ons section
         body.add(Design.createLeftLabel("Add-Ons", Font.BOLD, 14, Design.NAVY));
@@ -103,12 +117,17 @@ class CustomizeItemDialog extends JDialog {
         JPanel addOnsCard = Design.createRoundedCard(new GridLayout(0, 1, 0, 6), 16);
         addOnsCard.setBorder(new EmptyBorder(10, 12, 14, 12));
         addOnsCard.setAlignmentX(Component.LEFT_ALIGNMENT);
-        for (AddOn addOn : AppConfig.DEFAULT_ADD_ONS) {
-            JCheckBox cb = Design.createCheckBox(
-                    addOn.getName() + "  (+" + Design.formatPrice(addOn.getPrice()) + ")", false);
-            cb.addActionListener(e -> updateTotalButton());
-            addOnBoxes.put(addOn, cb);
-            addOnsCard.add(cb);
+        List<AddOn> availableAddOns = menuCatalog.loadAddOns();
+        if (availableAddOns.isEmpty()) {
+            addOnsCard.add(Design.createLeftLabel("No add-ons available", Font.PLAIN, 12, Design.MUTED));
+        } else {
+            for (AddOn addOn : availableAddOns) {
+                JCheckBox cb = Design.createCheckBox(
+                        addOn.getName() + "  (+" + Design.formatPrice(addOn.getPrice()) + ")", false);
+                cb.addActionListener(e -> updateTotalButton());
+                addOnBoxes.put(addOn, cb);
+                addOnsCard.add(cb);
+            }
         }
         body.add(addOnsCard);
         body.add(Box.createVerticalStrut(14));
@@ -163,7 +182,8 @@ class CustomizeItemDialog extends JDialog {
     }
 
     private void updateTotalButton() {
-        double unit = item.getPrice() + selectedSize.extraPrice();
+        double sizeExtra = selectedSize != null ? selectedSize.extraPrice() : 0.0;
+        double unit = item.getPrice() + sizeExtra;
         double addOnsTotal = 0.0;
         for (Map.Entry<AddOn, JCheckBox> entry : addOnBoxes.entrySet()) {
             if (entry.getValue().isSelected()) {

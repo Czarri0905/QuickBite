@@ -1,5 +1,6 @@
 package com.quickbite.service;
 
+import com.quickbite.config.AppConfig;
 import java.math.BigDecimal;
 
 public class CashPayment extends Payment {
@@ -30,7 +31,7 @@ public class CashPayment extends Payment {
 
     @Override
     public String getReceiptLine(BigDecimal amount) {
-        return "Cash Payment - Amount Tendered: PHP " + amountTendered
-                + ", Change: PHP " + getChange(amount);
+        return "Cash Payment - Amount Tendered: " + AppConfig.CURRENCY_CODE + " " + amountTendered
+                + ", Change: " + AppConfig.CURRENCY_CODE + " " + getChange(amount);
     }
 }

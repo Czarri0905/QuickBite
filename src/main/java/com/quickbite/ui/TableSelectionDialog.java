@@ -2,11 +2,14 @@ package com.quickbite.ui;
 
 import java.awt.*;
 import java.time.Duration;
+import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
+import com.quickbite.config.AppConfig;
 import com.quickbite.model.DiningTable;
 import com.quickbite.model.enums.TableStatus;
+import com.quickbite.repository.DatabaseConnection;
 import com.quickbite.service.TableManager;
 
 /**
@@ -16,10 +19,12 @@ class TableSelectionDialog extends JDialog {
 
     private final TableManager tableManager;
     private DiningTable selectedTable;
-    private int partySize = 2;
+    private final int maxPartySize = AppConfig.getMaxPartySize();
+    private int partySize = Math.min(2, maxPartySize);
 
     private final JPanel tableGrid = new JPanel(new GridLayout(0, 2, 10, 10));
-    private final JLabel partyValueLabel = Design.createLabel("2", Font.BOLD, 14, Design.NAVY);
+    private final JLabel partyValueLabel = Design.createLabel(String.valueOf(partySize), Font.BOLD, 14, Design.NAVY);
+    private final JButton skipBtn = Design.createPillButton("Auto-Assign");
 
     TableSelectionDialog(Frame owner, TableManager tableManager, DiningTable currentSelection) {
         super(owner, "Select a Table", true);
@@ -69,7 +74,7 @@ class TableSelectionDialog extends JDialog {
         JButton plus = Design.createPillButton("+");
         plus.setBorder(new EmptyBorder(4, 10, 4, 10));
         plus.addActionListener(e -> {
-            if (partySize < 8) {
+            if (partySize < maxPartySize) {
                 partySize++;
                 partyValueLabel.setText(String.valueOf(partySize));
                 renderTables();
@@ -99,7 +104,6 @@ class TableSelectionDialog extends JDialog {
         JPanel footer = new JPanel(new BorderLayout(8, 0));
         footer.setOpaque(false);
 
-        JButton skipBtn = Design.createPillButton("Auto-Assign");
         skipBtn.addActionListener(e -> {
             var available = tableManager.getAvailableTables(partySize);
             if (!available.isEmpty()) {
@@ -114,7 +118,26 @@ class TableSelectionDialog extends JDialog {
 
     private void renderTables() {
         tableGrid.removeAll();
-        for (DiningTable table : tableManager.getAllTables()) {
+        List<DiningTable> tables = tableManager.getAllTables();
+        skipBtn.setEnabled(!tables.isEmpty());
+        if (tables.isEmpty()) {
+            tableGrid.setLayout(new GridLayout(1, 1));
+            JPanel emptyCard = Design.createRoundedCard(new BorderLayout(0, 6), 16);
+            emptyCard.setBorder(new EmptyBorder(16, 16, 18, 16));
+            String msg = DatabaseConnection.isConfigured()
+                    ? "No dining tables available from the database."
+                    : DatabaseConnection.getConfigError();
+            emptyCard.add(Design.createLeftLabel("Tables Unavailable", Font.BOLD, 14, Design.DANGER),
+                    BorderLayout.NORTH);
+            emptyCard.add(Design.createLeftLabel("<html><body style='width:260px'>" + msg + "</body></html>",
+                    Font.PLAIN, 12, Design.MUTED), BorderLayout.CENTER);
+            tableGrid.add(emptyCard);
+            tableGrid.revalidate();
+            tableGrid.repaint();
+            return;
+        }
+        tableGrid.setLayout(new GridLayout(0, 2, 10, 10));
+        for (DiningTable table : tables) {
             boolean fits = table.isAvailable(partySize);
             boolean isSelected = selectedTable != null && selectedTable.getTableNo() == table.getTableNo();
 

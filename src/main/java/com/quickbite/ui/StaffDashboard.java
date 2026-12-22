@@ -108,7 +108,7 @@ public class StaffDashboard extends JFrame {
     public static void showStaffLogin(Component parent) {
         if (!DatabaseConnection.isConfigured()) {
             JOptionPane.showMessageDialog(parent,
-                    "Database is not configured. Copy db.properties.example to db.properties to use the Staff Portal.",
+                    DatabaseConnection.getConfigError(),
                     "Database Not Configured",
                     JOptionPane.WARNING_MESSAGE);
             return;
@@ -222,9 +222,23 @@ public class StaffDashboard extends JFrame {
         salesTabBtn.addActionListener(e -> switchTab(CARD_SALES));
 
         bar.add(ordersTabBtn);
-        bar.add(menuTabBtn);
-        bar.add(salesTabBtn);
+        if (canManageMenu()) {
+            bar.add(menuTabBtn);
+        }
+        if (canViewSales()) {
+            bar.add(salesTabBtn);
+        }
         return bar;
+    }
+
+    private boolean canManageMenu() {
+        return loggedInStaff != null && "ADMIN".equalsIgnoreCase(loggedInStaff.getRole());
+    }
+
+    private boolean canViewSales() {
+        return loggedInStaff != null
+                && ("ADMIN".equalsIgnoreCase(loggedInStaff.getRole())
+                        || "CASHIER".equalsIgnoreCase(loggedInStaff.getRole()));
     }
 
     private void switchTab(String cardKey) {
@@ -547,14 +561,12 @@ public class StaffDashboard extends JFrame {
     }
 
     private void openMenuItemDialog(MenuItem existing) {
-        List<CategoryRepository.CategoryItem> categories = new ArrayList<>();
+        List<CategoryRepository.CategoryItem> categories;
         try {
             categories = categoryRepository.findAllWithIds();
         } catch (SQLException ex) {
-            List<String> fallback = AppConfig.MENU_CATEGORIES.subList(1, AppConfig.MENU_CATEGORIES.size());
-            for (int i = 0; i < fallback.size(); i++) {
-                categories.add(new CategoryRepository.CategoryItem(i + 1, fallback.get(i)));
-            }
+            showError("Failed to load categories from database: " + ex.getMessage());
+            return;
         }
         if (categories.isEmpty()) {
             showError("No categories found in the database.");
@@ -843,8 +855,12 @@ public class StaffDashboard extends JFrame {
 
     private void refreshAll() {
         loadOrders();
-        loadMenuItems();
-        loadSalesReports();
+        if (canManageMenu()) {
+            loadMenuItems();
+        }
+        if (canViewSales()) {
+            loadSalesReports();
+        }
     }
 
     /**

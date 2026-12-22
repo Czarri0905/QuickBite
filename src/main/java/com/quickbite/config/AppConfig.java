@@ -3,14 +3,14 @@ package com.quickbite.config;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import com.quickbite.model.AddOn;
-import com.quickbite.model.DiningTable;
+import com.quickbite.repository.DatabaseConnection;
 
 /**
- * Centralized application configuration, shared constants, options, and localization strings.
+ * Centralized application configuration, externalized property readers, and localization strings.
  */
 public final class AppConfig {
 
@@ -30,53 +30,146 @@ public final class AppConfig {
     public static final String FONT_FAMILY = "SansSerif";
     public static final String IMAGE_DIRECTORY = "images";
 
-    // Order & Kitchen defaults
+    // Order type identifiers (matching database constraint values)
     public static final String ORDER_TYPE_DINE_IN = "Dine In";
     public static final String ORDER_TYPE_TAKE_OUT = "Take Out";
-    public static final int INITIAL_ORDER_NO = 101;
-    public static final int AVG_PREP_MINUTES_PER_ITEM = 5;
-
-    // Default Guest Account
-    public static final String GUEST_NAME = "Guest";
-    public static final String GUEST_EMAIL = "guest@quickbite.app";
-
-    // Categories & Options
-    public static final List<String> MENU_CATEGORIES = List.of(
-            "All", "Meals", "Snacks", "Drinks", "Desserts");
-
-    public static final List<String> EWALLET_PROVIDERS = List.of(
-            "GCash", "Maya", "GrabPay");
-
-    public static final List<String> SUPPORTED_LANGUAGES = List.of(
-            "English", "Filipino", "Español");
 
     public record OrderTypeOption(String type, String title, String subtitle, boolean primaryAccent) {
     }
 
-    public static final List<OrderTypeOption> ORDER_TYPE_OPTIONS = List.of(
-            new OrderTypeOption(ORDER_TYPE_DINE_IN, "Dine In", "Enjoy your meal at a table", false),
-            new OrderTypeOption(ORDER_TYPE_TAKE_OUT, "Take Out", "Packed fresh to go", true));
-
     public record SizeOption(String label, double extraPrice) {
     }
 
-    public static final List<SizeOption> SIZE_OPTIONS = List.of(
-            new SizeOption("Regular", 0.0),
-            new SizeOption("Large", 25.0));
+    public static List<SizeOption> getSizeOptions() {
+        String raw = DatabaseConnection.getProperty("app.size_options");
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<SizeOption> options = new ArrayList<>();
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String[] parts = trimmed.split(":", 2);
+            String label = parts[0].trim();
+            if (label.isEmpty()) {
+                continue;
+            }
+            double extra = 0.0;
+            if (parts.length > 1) {
+                try {
+                    extra = Double.parseDouble(parts[1].trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            options.add(new SizeOption(label, extra));
+        }
+        return List.copyOf(options);
+    }
 
-    public static final List<AddOn> DEFAULT_ADD_ONS = List.of(
-            new AddOn("Extra rice", 15.00),
-            new AddOn("Extra sauce", 10.00),
-            new AddOn("Egg", 20.00));
+    public static SizeOption getDefaultSizeOption() {
+        List<SizeOption> options = getSizeOptions();
+        return options.isEmpty() ? null : options.get(0);
+    }
 
-    public static List<DiningTable> createDefaultTables() {
-        return List.of(
-                new DiningTable(1, 2),
-                new DiningTable(2, 2),
-                new DiningTable(3, 4),
-                new DiningTable(4, 4),
-                new DiningTable(5, 6),
-                new DiningTable(6, 8));
+    public static String getDefaultSizeLabel() {
+        SizeOption def = getDefaultSizeOption();
+        return def != null ? def.label() : "";
+    }
+
+    public static List<String> getEWalletProviders() {
+        return parseCsv("app.ewallet_providers");
+    }
+
+    public static List<String> getSupportedLanguages() {
+        return parseCsv("app.supported_languages");
+    }
+
+    public static String getDefaultLanguage() {
+        List<String> languages = getSupportedLanguages();
+        return languages.isEmpty() ? "" : languages.get(0);
+    }
+
+    public static List<OrderTypeOption> getOrderTypeOptions() {
+        String raw = DatabaseConnection.getProperty("app.order_type_options");
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<OrderTypeOption> options = new ArrayList<>();
+        for (String entry : raw.split(";")) {
+            String trimmed = entry.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            String[] parts = trimmed.split("\\|", 4);
+            if (parts.length == 4) {
+                options.add(new OrderTypeOption(
+                        parts[0].trim(),
+                        parts[1].trim(),
+                        parts[2].trim(),
+                        Boolean.parseBoolean(parts[3].trim())));
+            }
+        }
+        return List.copyOf(options);
+    }
+
+    public static int getInitialOrderNo() {
+        return parseInt("app.initial_order_no", 1);
+    }
+
+    public static int getAvgPrepMinutesPerItem() {
+        return parseInt("app.avg_prep_minutes_per_item", 0);
+    }
+
+    public static int getMinPrepMinutes() {
+        return parseInt("app.min_prep_minutes", 0);
+    }
+
+    public static int getMaxPartySize() {
+        return Math.max(1, parseInt("app.max_party_size", 1));
+    }
+
+    public static String getGuestName() {
+        String val = DatabaseConnection.getProperty("app.guest_name");
+        return val != null ? val : "";
+    }
+
+    public static String getGuestEmail() {
+        String val = DatabaseConnection.getProperty("app.guest_email");
+        return val != null ? val : "";
+    }
+
+    public static String getBannerImage() {
+        String val = DatabaseConnection.getProperty("app.banner_image");
+        return (val != null && !val.isBlank()) ? val : null;
+    }
+
+    private static List<String> parseCsv(String key) {
+        String raw = DatabaseConnection.getProperty(key);
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<String> values = new ArrayList<>();
+        for (String part : raw.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                values.add(trimmed);
+            }
+        }
+        return List.copyOf(values);
+    }
+
+    private static int parseInt(String key, int fallbackWhenUnset) {
+        String raw = DatabaseConnection.getProperty(key);
+        if (raw == null || raw.isBlank()) {
+            return fallbackWhenUnset;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException ignored) {
+            return fallbackWhenUnset;
+        }
     }
 
     // Simple localization table for Home screen & shared labels
@@ -110,8 +203,11 @@ public final class AppConfig {
                     "help_msg", "Elige Dine In o Take Out para ver el menú, personalizar tu pedido y pagar."));
 
     public static String text(String language, String key) {
-        Map<String, String> langMap = STRINGS.getOrDefault(language, STRINGS.get("English"));
-        return langMap.getOrDefault(key, STRINGS.get("English").getOrDefault(key, key));
+        Map<String, String> defaultMap = STRINGS.get("English");
+        Map<String, String> langMap = (language == null || language.isBlank())
+                ? defaultMap
+                : STRINGS.getOrDefault(language, defaultMap);
+        return langMap.getOrDefault(key, defaultMap.getOrDefault(key, key));
     }
 
     /** Computes a screen-relative window size clamped to a minimum dimension. */

@@ -1,6 +1,8 @@
 package com.quickbite.service;
 
+import com.quickbite.config.AppConfig;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.regex.Pattern;
 
 public class EWalletPayment extends Payment {
@@ -41,13 +43,26 @@ public class EWalletPayment extends Payment {
         if (provider == null || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             return false;
         }
-        boolean providerAccepted = provider.equalsIgnoreCase("GCash")
-                || provider.equalsIgnoreCase("Maya")
-                || provider.equalsIgnoreCase("GrabPay");
+        boolean providerAccepted = isSupportedProvider(provider);
         boolean referenceValid = isValidReferenceNo(referenceNo);
         boolean sufficientBalance = balance == null || balance.compareTo(money(amount)) >= 0;
 
         return providerAccepted && referenceValid && sufficientBalance;
+    }
+
+    /** Checks whether a provider matches one configured in db.properties (app.ewallet_providers). */
+    public static boolean isSupportedProvider(String provider) {
+        if (provider == null || provider.isBlank()) {
+            return false;
+        }
+        String trimmed = provider.trim();
+        List<String> configured = AppConfig.getEWalletProviders();
+        for (String allowed : configured) {
+            if (allowed.equalsIgnoreCase(trimmed)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

@@ -16,12 +16,12 @@ public class KitchenQueue {
     }
 
     public void receiveOrder(Order order) {
-        // Implement logic to receive an order and add it to the queue
-        orders.add(order);
+        if (order != null) {
+            orders.add(order);
+        }
     }
 
     public Order getNextOrder() {
-        // Implement logic to retrieve the next order from the queue
         if (!orders.isEmpty()) {
             return orders.remove(0);
         }
@@ -29,8 +29,9 @@ public class KitchenQueue {
     }
 
     public void markReady(Order order) {
-        // Implement logic to mark an order as ready for pickup or delivery
-        order.setStatus(OrderStatus.READY);
+        if (order != null) {
+            order.setStatus(OrderStatus.READY);
+        }
     }
 
     public Duration estimateOrderTime(Order order) {

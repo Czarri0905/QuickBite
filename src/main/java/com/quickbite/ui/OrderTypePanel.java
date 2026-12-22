@@ -1,6 +1,7 @@
 package com.quickbite.ui;
 
 import java.awt.*;
+import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
@@ -11,7 +12,7 @@ import com.quickbite.config.AppConfig.OrderTypeOption;
 class OrderTypePanel extends JPanel {
 
     private final MobileApp app;
-    private final JLabel greetingLabel = Design.createLeftLabel("Hello, Guest!", Font.BOLD, 24, Design.NAVY);
+    private final JLabel greetingLabel = Design.createLeftLabel("", Font.BOLD, 24, Design.NAVY);
     private final JLabel subtitleLabel = Design.createLeftLabel("How would you like your order?", Font.PLAIN, 14, Design.MUTED);
     private final JLabel bannerEyebrow = Design.createLeftLabel("QUICKBITE EXPRESS", Font.BOLD, 11, Design.ORANGE_HOVER);
     private final JLabel bannerTitle = Design.createLeftLabel("Skip the line & order ahead", Font.BOLD, 16, Color.WHITE);
@@ -91,7 +92,7 @@ class OrderTypePanel extends JPanel {
         };
         thumbFrame.setOpaque(false);
         thumbFrame.setBorder(new EmptyBorder(3, 3, 3, 3));
-        thumbFrame.add(Design.createFoodThumbnail("chicken inasal.jpg", 64), BorderLayout.CENTER);
+        thumbFrame.add(Design.createFoodThumbnail(AppConfig.getBannerImage(), 64), BorderLayout.CENTER);
 
         banner.add(bannerText, BorderLayout.CENTER);
         banner.add(thumbFrame, BorderLayout.EAST);
@@ -101,21 +102,27 @@ class OrderTypePanel extends JPanel {
         orderSection.setOpaque(false);
         orderSection.add(sectionTitle, BorderLayout.NORTH);
 
-        JPanel cardsGrid = new JPanel(new GridLayout(AppConfig.ORDER_TYPE_OPTIONS.size(), 1, 0, 14));
+        List<OrderTypeOption> options = AppConfig.getOrderTypeOptions();
+        JPanel cardsGrid = new JPanel(new GridLayout(0, 1, 0, 14));
         cardsGrid.setOpaque(false);
 
-        for (OrderTypeOption option : AppConfig.ORDER_TYPE_OPTIONS) {
-            Color normal = option.primaryAccent() ? Design.ORANGE : Design.NAVY;
-            Color hover = option.primaryAccent() ? Design.ORANGE_HOVER : Design.NAVY_HOVER;
-            JButton card = Design.createCardButton(option.title(), option.subtitle(), normal, hover);
-            card.addActionListener(e -> {
-                app.setOrderType(option.type());
-                if (AppConfig.ORDER_TYPE_DINE_IN.equals(option.type())) {
-                    app.promptTableSelectionIfNeeded();
-                }
-                app.navigateTo(MobileApp.SCREEN_MENU);
-            });
-            cardsGrid.add(card);
+        if (options.isEmpty()) {
+            cardsGrid.add(Design.createLeftLabel(
+                    "Order options unavailable. Check db.properties.", Font.PLAIN, 13, Design.DANGER));
+        } else {
+            for (OrderTypeOption option : options) {
+                Color normal = option.primaryAccent() ? Design.ORANGE : Design.NAVY;
+                Color hover = option.primaryAccent() ? Design.ORANGE_HOVER : Design.NAVY_HOVER;
+                JButton card = Design.createCardButton(option.title(), option.subtitle(), normal, hover);
+                card.addActionListener(e -> {
+                    app.setOrderType(option.type());
+                    if (AppConfig.ORDER_TYPE_DINE_IN.equals(option.type())) {
+                        app.promptTableSelectionIfNeeded();
+                    }
+                    app.navigateTo(MobileApp.SCREEN_MENU);
+                });
+                cardsGrid.add(card);
+            }
         }
 
         JPanel cardsWrapper = new JPanel(new BorderLayout());
@@ -133,9 +140,13 @@ class OrderTypePanel extends JPanel {
         footer.setOpaque(false);
         footer.setBorder(new EmptyBorder(8, 0, 0, 0));
 
-        JComboBox<String> languageCombo = Design.createComboBox(
-                AppConfig.SUPPORTED_LANGUAGES.toArray(new String[0]));
-        languageCombo.setSelectedItem(app.getLanguage());
+        List<String> languages = AppConfig.getSupportedLanguages();
+        JComboBox<String> languageCombo = Design.createComboBox(languages.toArray(new String[0]));
+        if (!languages.isEmpty()) {
+            languageCombo.setSelectedItem(app.getLanguage());
+        } else {
+            languageCombo.setVisible(false);
+        }
         languageCombo.addActionListener(e -> {
             String selected = (String) languageCombo.getSelectedItem();
             if (selected != null) {

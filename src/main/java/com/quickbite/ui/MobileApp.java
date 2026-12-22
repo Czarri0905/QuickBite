@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
@@ -37,6 +39,8 @@ import com.quickbite.service.TableManager;
  * shared cart/session state, integrated services, and data-driven bottom navigation.
  */
 public class MobileApp extends JFrame {
+
+    private static final Logger LOGGER = Logger.getLogger(MobileApp.class.getName());
 
     public static final String SCREEN_LOGIN = "LOGIN";
     public static final String SCREEN_HOME = "HOME";
@@ -70,7 +74,7 @@ public class MobileApp extends JFrame {
     private final MenuCatalog menuCatalog = MenuCatalog.loadDefault();
     private final TableManager tableManager = createTableManager();
     private final KitchenQueue kitchenQueue = new KitchenQueue(
-            new ArrayList<>(), AppConfig.AVG_PREP_MINUTES_PER_ITEM);
+            new ArrayList<>(), AppConfig.getAvgPrepMinutesPerItem());
     private final SalesReport salesReport = new SalesReport();
     private final OrderRepository orderRepository = new OrderRepository();
     private final OrderItemRepository orderItemRepository = new OrderItemRepository();
@@ -79,13 +83,13 @@ public class MobileApp extends JFrame {
 
     // Session & Order State
     private User currentUser;
-    private String userName = AppConfig.GUEST_NAME;
-    private String userEmail = AppConfig.GUEST_EMAIL;
-    private String language = AppConfig.SUPPORTED_LANGUAGES.get(0);
+    private String userName = AppConfig.getGuestName();
+    private String userEmail = AppConfig.getGuestEmail();
+    private String language = AppConfig.getDefaultLanguage();
     private String orderType = AppConfig.ORDER_TYPE_DINE_IN;
     private DiningTable selectedTable;
     private int partySize = 2;
-    private int nextOrderNo = AppConfig.INITIAL_ORDER_NO;
+    private int nextOrderNo = AppConfig.getInitialOrderNo();
     private Order currentOrder = new Order(nextOrderNo, orderType);
     private final List<ReceiptRecord> orderHistory = new ArrayList<>();
 
@@ -161,11 +165,7 @@ public class MobileApp extends JFrame {
 
     private static TableManager createTableManager() {
         TableManager manager = new TableManager();
-        if (!manager.loadFromDatabase()) {
-            for (DiningTable table : AppConfig.createDefaultTables()) {
-                manager.addTable(table);
-            }
-        }
+        manager.loadFromDatabase();
         return manager;
     }
 
@@ -404,17 +404,17 @@ public class MobileApp extends JFrame {
     public void signIn(User user) {
         this.currentUser = user;
         this.userName = (user == null || user.getFullName() == null || user.getFullName().isBlank())
-                ? AppConfig.GUEST_NAME : user.getFullName().trim();
+                ? AppConfig.getGuestName() : user.getFullName().trim();
         this.userEmail = (user == null || user.getEmail() == null || user.getEmail().isBlank())
-                ? AppConfig.GUEST_EMAIL : user.getEmail().trim();
+                ? AppConfig.getGuestEmail() : user.getEmail().trim();
         refreshUserOrderHistory();
         navigateTo(SCREEN_HOME);
     }
 
     public void signIn(String name, String email) {
         this.currentUser = null;
-        this.userName = (name == null || name.isBlank()) ? AppConfig.GUEST_NAME : name.trim();
-        this.userEmail = (email == null || email.isBlank()) ? AppConfig.GUEST_EMAIL : email.trim();
+        this.userName = (name == null || name.isBlank()) ? AppConfig.getGuestName() : name.trim();
+        this.userEmail = (email == null || email.isBlank()) ? AppConfig.getGuestEmail() : email.trim();
         this.orderHistory.clear();
         navigateTo(SCREEN_HOME);
     }
@@ -422,8 +422,8 @@ public class MobileApp extends JFrame {
     public void signOut() {
         clearCart();
         this.currentUser = null;
-        this.userName = AppConfig.GUEST_NAME;
-        this.userEmail = AppConfig.GUEST_EMAIL;
+        this.userName = AppConfig.getGuestName();
+        this.userEmail = AppConfig.getGuestEmail();
         this.selectedTable = null;
         this.orderHistory.clear();
         loginScreen.resetFields();
@@ -445,12 +445,13 @@ public class MobileApp extends JFrame {
                 if (row.tableNo() != null) {
                     order.setTable(new DiningTable(row.tableNo(), 0));
                 }
-                String txnNo = row.transactionNo() != null ? row.transactionNo() : "TXN-" + row.orderNo();
+                String txnNo = row.transactionNo() != null ? row.transactionNo() : "TXN" + row.orderNo();
                 TransactionRecord txn = new TransactionRecord(txnNo, row.dateTime(), row.total());
                 String payMethod = "EWALLET".equalsIgnoreCase(row.paymentType()) ? "E-Wallet" : "Cash";
                 orderHistory.add(new ReceiptRecord(order, txn, payMethod, row.itemCount(), 0));
             }
-        } catch (SQLException ignored) {
+        } catch (SQLException ex) {
+            LOGGER.log(Level.WARNING, "Failed to load user order history", ex);
         }
     }
 
@@ -547,7 +548,7 @@ public class MobileApp extends JFrame {
             showToast("This item is currently unavailable.");
             return;
         }
-        String sizeLabel = size != null ? size.label() : AppConfig.SIZE_OPTIONS.get(0).label();
+        String sizeLabel = size != null ? size.label() : AppConfig.getDefaultSizeLabel();
         double extra = size != null ? size.extraPrice() : 0.0;
 
         OrderItem oi = new OrderItem(item, qty, sizeLabel, remarks == null ? "" : remarks);
@@ -569,7 +570,7 @@ public class MobileApp extends JFrame {
         }
         OrderItem existing = findDefaultOrderItem(item);
         if (existing == null) {
-            existing = new OrderItem(item, 1, AppConfig.SIZE_OPTIONS.get(0).label(), "");
+            existing = new OrderItem(item, 1, AppConfig.getDefaultSizeLabel(), "");
             currentOrder.addItem(existing);
             showToast("Added " + item.getName() + " to cart");
         } else {
@@ -609,11 +610,13 @@ public class MobileApp extends JFrame {
     }
 
     private OrderItem findDefaultOrderItem(MenuItem item) {
+        String defaultSize = AppConfig.getDefaultSizeLabel();
         for (OrderItem oi : currentOrder.getItems()) {
+            String itemSize = oi.getSize() != null ? oi.getSize() : "";
             if (oi.getItem() != null
                     && oi.getItem().getItemId() == item.getItemId()
                     && !oi.hasAddOn()
-                    && "Regular".equals(oi.getSize())
+                    && defaultSize.equals(itemSize)
                     && (oi.getRemarks() == null || oi.getRemarks().isEmpty())) {
                 return oi;
             }
@@ -642,10 +645,17 @@ public class MobileApp extends JFrame {
     }
 
     public ReceiptRecord completeOrder(String paymentMethod, Payment payment) {
+        if (!DatabaseConnection.isConfigured()) {
+            JOptionPane.showMessageDialog(this,
+                    DatabaseConnection.getConfigError(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE);
+            return null;
+        }
         Order placedOrder = currentOrder;
         if (currentUser != null) {
             placedOrder.setUserId(currentUser.getUserId());
-        } else if (DatabaseConnection.isConfigured()) {
+        } else {
             JOptionPane.showMessageDialog(this,
                     "Please sign in with a registered account to place an order.",
                     "Sign In Required",
@@ -653,7 +663,7 @@ public class MobileApp extends JFrame {
             return null;
         }
 
-        if (DatabaseConnection.isConfigured() && payment != null) {
+        if (payment != null) {
             try {
                 persistOrderTransaction(placedOrder, payment);
             } catch (SQLException ex) {
@@ -685,7 +695,7 @@ public class MobileApp extends JFrame {
                 txn,
                 paymentMethod,
                 count,
-                Math.max(5, estPrep.toMinutes()));
+                Math.max(AppConfig.getMinPrepMinutes(), estPrep.toMinutes()));
         orderHistory.add(0, rec);
 
         nextOrderNo++;
@@ -742,7 +752,7 @@ public class MobileApp extends JFrame {
         if (order.getStatus() == OrderStatus.READY) {
             kitchenQueue.markReady(order);
         } else if (order.getStatus() == OrderStatus.COMPLETED && order.getTable() != null) {
-            order.getTable().release();
+            tableManager.releaseTable(order.getTable());
         }
     }
 

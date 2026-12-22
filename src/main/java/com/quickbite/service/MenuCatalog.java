@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
-import com.quickbite.config.AppConfig;
 import com.quickbite.model.AddOn;
 import com.quickbite.model.MenuItem;
 import com.quickbite.repository.AddOnRepository;
@@ -17,6 +18,8 @@ import com.quickbite.repository.MenuItemRepository;
  * and category/search filtering.
  */
 public class MenuCatalog {
+
+    private static final Logger LOGGER = Logger.getLogger(MenuCatalog.class.getName());
 
     private List<MenuItem> items = new ArrayList<>();
     private final Map<Integer, String> imageMap = new LinkedHashMap<>();
@@ -112,15 +115,12 @@ public class MenuCatalog {
         return fallback;
     }
 
-    /** Loads available add-ons from MySQL via AddOnRepository, falling back to AppConfig defaults. */
+    /** Loads available add-ons from MySQL via AddOnRepository. */
     public List<AddOn> loadAddOns() {
-        if (DatabaseConnection.isConfigured()) {
-            List<AddOn> dbAddOns = new AddOnRepository().findAll();
-            if (!dbAddOns.isEmpty()) {
-                return dbAddOns;
-            }
+        if (!DatabaseConnection.isConfigured()) {
+            return List.of();
         }
-        return AppConfig.DEFAULT_ADD_ONS;
+        return new AddOnRepository().findAll();
     }
 
     public List<MenuItem> filter(String category, String query) {
@@ -145,83 +145,29 @@ public class MenuCatalog {
         return filtered;
     }
 
-    /**
-     * Loads the menu from MySQL when configured and reachable; otherwise seeds
-     * the built-in Filipino favorites catalog so the app always works offline.
-     */
+    /** Loads available menu items from MySQL when configured; leaves catalog empty on failure. */
     public static MenuCatalog loadDefault() {
         MenuCatalog catalog = new MenuCatalog();
-        if (DatabaseConnection.isConfigured()) {
-            try {
-                MenuItemRepository repo = new MenuItemRepository();
-                List<MenuItem> dbItems = repo.findAvailableItems();
-                if (!dbItems.isEmpty()) {
-                    for (MenuItem item : dbItems) {
-                        catalog.addItem(item, item.getImagePath(), item.getCategory());
-                    }
-                    return catalog;
-                }
-            } catch (Exception ignored) {
-                // Fall back to built-in catalog if DB is unreachable
-            }
-        }
-        seedBuiltInItems(catalog);
+        catalog.reloadFromDatabase();
         return catalog;
     }
 
     /** Reloads available menu items from MySQL when configured so admin updates apply immediately. */
     public void reloadFromDatabase() {
+        items.clear();
+        imageMap.clear();
+        descMap.clear();
         if (!DatabaseConnection.isConfigured()) {
             return;
         }
         try {
             MenuItemRepository repo = new MenuItemRepository();
             List<MenuItem> dbItems = repo.findAvailableItems();
-            items.clear();
-            imageMap.clear();
-            descMap.clear();
             for (MenuItem item : dbItems) {
                 addItem(item, item.getImagePath(), item.getCategory());
             }
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            LOGGER.log(Level.WARNING, "Failed to reload menu items from database", ex);
         }
-    }
-
-    private static void seedBuiltInItems(MenuCatalog c) {
-        c.addItem(createItem(1, "Chicken Adobo", "Meals", 149.00, "chicken adobo.jpg"), "chicken adobo.jpg",
-                "Savory braised chicken with garlic rice");
-        c.addItem(createItem(2, "Chicken Inasal", "Meals", 159.00, "chicken inasal.jpg"), "chicken inasal.jpg",
-                "Grilled annatto chicken with java rice");
-        c.addItem(createItem(3, "Sisig with Egg", "Meals", 165.00, "sisegg.jpg"), "sisegg.jpg",
-                "Crispy pork sisig topped with egg");
-        c.addItem(createItem(4, "Beef Kaldereta", "Meals", 179.00, "kaldereta.jpg"), "kaldereta.jpg",
-                "Rich tomato beef stew with veggies");
-        c.addItem(createItem(5, "Lumpiang Shanghai", "Snacks", 75.00, "lumpia.jpg"), "lumpia.jpg",
-                "Crispy golden pork spring rolls");
-        c.addItem(createItem(6, "Kwek-Kwek (6 pcs)", "Snacks", 55.00, "kwekwek.jpg"), "kwekwek.jpg",
-                "Orange-battered quail eggs with dip");
-        c.addItem(createItem(7, "Beef Empanada", "Snacks", 65.00, "empanada.jpg"), "empanada.jpg",
-                "Flaky pastry filled with spiced beef");
-        c.addItem(createItem(8, "Calamansi Juice", "Drinks", 45.00, "calamansi.jpg"), "calamansi.jpg",
-                "Refreshing freshly squeezed citrus");
-        c.addItem(createItem(9, "Sago't Gulaman", "Drinks", 49.00, "gulaman.jpg"), "gulaman.jpg",
-                "Sweet brown sugar drink with pearls");
-        c.addItem(createItem(10, "Iced Tea", "Drinks", 39.00, "tea.jpg"), "tea.jpg",
-                "Chilled house-brewed iced tea");
-        c.addItem(createItem(11, "Leche Flan", "Desserts", 69.00, "leche.jpg"), "leche.jpg",
-                "Creamy caramel custard dessert");
-        c.addItem(createItem(12, "Ube Halaya", "Desserts", 79.00, "ube.jpg"), "ube.jpg",
-                "Velvety purple yam delicacy");
-    }
-
-    private static MenuItem createItem(int id, String name, String category, double price, String imagePath) {
-        MenuItem item = new MenuItem();
-        item.setItemId(id);
-        item.setName(name);
-        item.setCategory(category);
-        item.setPrice(price);
-        item.setImagePath(imagePath);
-        item.setAvailability(true);
-        return item;
     }
 }

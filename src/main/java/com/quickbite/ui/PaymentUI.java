@@ -36,12 +36,12 @@ public class PaymentUI extends JPanel {
     private final JPanel paymentFieldsPanel = new JPanel(new CardLayout());
     private final JTextField cashTenderedField = Design.createTextField("Amount tendered (e.g. 500)");
     private final JComboBox<String> providerCombo = Design.createComboBox(
-            AppConfig.EWALLET_PROVIDERS.toArray(new String[0]));
+            AppConfig.getEWalletProviders().toArray(new String[0]));
     private final JTextField referenceField = Design.createTextField("Reference number (e.g. 123456)");
     private final JLabel payErrorLabel = Design.createLeftLabel(" ", Font.PLAIN, 12, Design.DANGER);
 
     // Receipt labels
-    private final JLabel receiptOrderNo = Design.createLabel("Order #101", Font.BOLD, 22, Design.NAVY);
+    private final JLabel receiptOrderNo = Design.createLabel("", Font.BOLD, 22, Design.NAVY);
     private final JLabel receiptMeta = Design.createLabel("", Font.PLAIN, 13, Design.MUTED);
     private final JLabel receiptAmount = Design.createLabel("", Font.BOLD, 26, Design.ORANGE);
     private final JLabel receiptLine = Design.createLabel("", Font.PLAIN, 12, Design.NAVY);
@@ -306,6 +306,10 @@ public class PaymentUI extends JPanel {
             methodSummary = String.format("Cash (Change: %s)", Design.formatPrice(cash.getChange(total).doubleValue()));
         } else {
             String provider = (String) providerCombo.getSelectedItem();
+            if (provider == null || provider.isBlank()) {
+                payErrorLabel.setText("No E-Wallet providers configured.");
+                return;
+            }
             String ref = referenceField.getText().trim();
             if (!EWalletPayment.isValidReferenceNo(ref)) {
                 payErrorLabel.setText("Enter a valid " + provider + " reference (6-20 alphanumeric chars).");
@@ -411,7 +415,10 @@ public class PaymentUI extends JPanel {
 
     private String buildItemMeta(OrderItem orderItem) {
         List<String> parts = new ArrayList<>();
-        if (orderItem.getSize() != null && !"Regular".equals(orderItem.getSize())) {
+        String defaultSize = AppConfig.getDefaultSizeLabel();
+        if (orderItem.getSize() != null
+                && !orderItem.getSize().isEmpty()
+                && !orderItem.getSize().equals(defaultSize)) {
             parts.add(orderItem.getSize());
         }
         if (orderItem.hasAddOn()) {

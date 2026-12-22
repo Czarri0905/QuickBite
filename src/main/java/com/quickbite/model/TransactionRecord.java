@@ -1,4 +1,5 @@
 package com.quickbite.model;
+import com.quickbite.config.AppConfig;
 import java.sql.Timestamp;
 
 public class TransactionRecord {
@@ -25,7 +26,7 @@ public class TransactionRecord {
     }
 
     public String generateReceipt() {
-        // Implement logic to generate a receipt for the transaction
-        return "Transaction No: " + transactionNo + ", Date: " + dateTime + ", Total: " + total;
+        return String.format("Transaction No: %s, Date: %s, Total: %s %.2f",
+                transactionNo, dateTime, AppConfig.CURRENCY_CODE, total);
     }
 }

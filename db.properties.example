@@ -1,3 +1,17 @@
+# Database connection (required)
 db.url=jdbc:mysql://localhost:3306/quickbite
 db.username=quickbite_app
-db.password=quickbite123
+db.password=<YOUR_PASSWORD>
+
+# Application & order configuration
+app.size_options=Regular:0.00,Large:25.00
+app.ewallet_providers=GCash,Maya,GrabPay
+app.supported_languages=English,Filipino,Español
+app.order_type_options=Dine In|Dine In|Enjoy your meal at a table|false;Take Out|Take Out|Packed fresh to go|true
+app.initial_order_no=101
+app.avg_prep_minutes_per_item=5
+app.min_prep_minutes=5
+app.max_party_size=8
+app.guest_name=Guest
+app.guest_email=guest@quickbite.app
+app.banner_image=chicken inasal.jpg

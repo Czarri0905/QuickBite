@@ -28,9 +28,9 @@ class Login extends JPanel {
     private final JLabel formTitle = Design.createLeftLabel("Welcome back", Font.BOLD, 20, Design.NAVY);
     private final JLabel formSubtitle = Design.createLeftLabel("Sign in to order faster", Font.PLAIN, 13, Design.MUTED);
     private final JLabel nameLabel = Design.createLeftLabel("Full Name", Font.BOLD, 12, Design.NAVY);
-    private final JTextField nameField = Design.createTextField("e.g. Cedji Teoxon");
+    private final JTextField nameField = Design.createTextField("Full name");
     private final JLabel usernameLabel = Design.createLeftLabel("Username", Font.BOLD, 12, Design.NAVY);
-    private final JTextField usernameField = Design.createTextField("e.g. cedji");
+    private final JTextField usernameField = Design.createTextField("Username");
     private final JLabel emailLabel = Design.createLeftLabel("Email or Username", Font.BOLD, 12, Design.NAVY);
     private final JTextField emailField = Design.createTextField("Email or username");
     private final JPasswordField passwordField = Design.createPasswordField("Password");
@@ -154,7 +154,7 @@ class Login extends JPanel {
 
         JButton guestBtn = Design.createPillButton("Continue as Guest");
         guestBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
-        guestBtn.addActionListener(e -> app.signIn(AppConfig.GUEST_NAME, AppConfig.GUEST_EMAIL));
+        guestBtn.addActionListener(e -> app.signIn(AppConfig.getGuestName(), AppConfig.getGuestEmail()));
         bottom.add(guestBtn);
 
         bottom.add(Box.createVerticalStrut(6));
@@ -204,7 +204,7 @@ class Login extends JPanel {
 
     private void handleSubmit() {
         if (!DatabaseConnection.isConfigured()) {
-            showDatabaseError("Database is not configured. Copy db.properties.example to db.properties to sign in.");
+            showDatabaseError(DatabaseConnection.getConfigError());
             return;
         }
 
