@@ -499,6 +499,7 @@ public class MobileApp extends JFrame {
         if (!AppConfig.ORDER_TYPE_DINE_IN.equals(orderType)) {
             return;
         }
+        tableManager.loadFromDatabase();
         TableSelectionDialog dialog = new TableSelectionDialog(this, tableManager, selectedTable);
         dialog.setVisible(true);
         if (dialog.getSelectedTable() != null) {

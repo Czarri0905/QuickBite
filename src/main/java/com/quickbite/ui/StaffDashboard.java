@@ -29,9 +29,11 @@ import com.quickbite.model.MenuItem;
 import com.quickbite.model.Order;
 import com.quickbite.model.Staff;
 import com.quickbite.model.enums.OrderStatus;
+import com.quickbite.model.enums.TableStatus;
 import com.quickbite.report.SalesReport;
 import com.quickbite.repository.CategoryRepository;
 import com.quickbite.repository.DatabaseConnection;
+import com.quickbite.repository.DiningTableRepository;
 import com.quickbite.repository.MenuItemRepository;
 import com.quickbite.repository.OrderRepository;
 import com.quickbite.repository.StaffRepository;
@@ -48,6 +50,7 @@ public class StaffDashboard extends JFrame {
 
     private final Staff loggedInStaff;
     private final OrderRepository orderRepository = new OrderRepository();
+    private final DiningTableRepository diningTableRepository = new DiningTableRepository();
     private final MenuItemRepository menuItemRepository = new MenuItemRepository();
     private final CategoryRepository categoryRepository = new CategoryRepository();
     private final SalesReport salesReport = new SalesReport();
@@ -384,6 +387,13 @@ public class StaffDashboard extends JFrame {
         int orderNo = (int) ordersModel.getValueAt(row, 0);
         try {
             if (orderRepository.updateStatus(orderNo, newStatus)) {
+                if (newStatus == OrderStatus.COMPLETED) {
+                    Order order = orderRepository.findByOrderNo(orderNo);
+                    if (order != null && order.getTable() != null) {
+                        diningTableRepository.updateStatus(
+                                order.getTable().getTableNo(), TableStatus.AVAILABLE, null);
+                    }
+                }
                 loadOrders();
             } else {
                 showError("Order #" + orderNo + " could not be updated.");
